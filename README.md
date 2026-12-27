@@ -18,7 +18,9 @@ docker compose up --build
 - Sağlık kontrolü: http://localhost:8000/health
 
 ## Geliştirme
-Python 3.13 veya üstü gerekir. Testler gerçek bir PostgreSQL kullanır.
+Oyun kurallarını PostgreSQL başlatmadan `pytest tests/test_game.py` ile sınayabilirsiniz. [Servis kuralları ve puanlama](docs/02_ARCHITECTURE.md#servis-kuralları-ve-puanlama) pişirme sürelerini ve kazanç hesabını açıklar.
+
+Python 3.13 veya üstü gerekir. Entegrasyon testleri gerçek bir PostgreSQL kullanır.
 
 ```bash
 python -m venv .venv

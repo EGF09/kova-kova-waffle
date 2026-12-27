@@ -154,6 +154,21 @@ Hata yanıtlarının biçimi ortaktır: `{"code": "BUCKET_OVERFLOW", "message": 
 | Süsleme | `pistachio`, `hazelnut`, `sprinkles` |
 | Geliştirme | `fast_machine`, `second_machine`, `patient_customers` |
 
+### Servis kuralları ve puanlama
+
+`src/game/rules.py` içindeki `generate_order(rng)` her siparişe bir sos, bir meyve ve bir süsleme koyar. Kalan yerlere kapasiteyi aşmadan rastgele farklı malzemeler ekleyebilir.
+
+`serve` siparişi ve hazırlanan kovayı karşılaştırır. API, müşterinin gelişinden beri geçen süreyi ve toplam sabır süresini milisaniye olarak verir. Sabır süresine ulaşıldığında servis kapanır. Aynı malzemenin her kullanımı bir stok birimi gerektirir.
+
+İlk oynanış denemeleri için seçilen değerler şunlardır.
+
+- Normal makinede 4–6 saniye, hızlı makinede 3–5 saniye arası tam pişmiş sayılır. İki sınır da dahildir.
+- Küçük, orta ve büyük kovanın taban ödemesi sırasıyla 30, 50 ve 70 birimdir.
+- Katman sırası puanı etkilemez. Eksik ve fazla malzeme adetlerinden büyük olanı hata sayısını verir. Örneğin çilek yerine muz koymak tek hatadır.
+- Hatasız serviste 10, tek hatada 5 birim bahşiş verilir. Yanlış kova boyunda veya en az iki hatada müşteri kovayı reddeder ve kazanç sıfır olur.
+
+`ServiceError` oluşursa stok ve para değişmez. `Sale` dönerse API, müşteri kovayı reddetse bile kullanılan malzemeleri stoktan düşer ve siparişi kapatır. Kasaya yalnızca `earnings` (ödeme ve bahşiş toplamı) eklenir.
+
 ## Mimari Kararlar (ADR)
 
 ### ADR-01: Süreyi ve kazancı sunucu belirler
