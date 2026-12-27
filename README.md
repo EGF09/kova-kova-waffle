@@ -3,6 +3,8 @@
 ## Proje Özeti
 Kova waffle siparişlerini yetiştirmeye çalıştığınız, tarayıcıda oynanan bir kafe oyunu. Waffle'ı doğru sürede pişirir, kovayı müşterinin istediği malzemelerle doldurur ve sabrı bitmeden servis edersiniz. Oyun geliştirme aşamasındadır.
 
+Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsamı [Ürün Gereksinim Dokümanı](docs/01_PRD.md) içinde açıklanır.
+
 ## Canlı Erişim
 - **Canlı Uygulama:** ilk yayından sonra eklenecek
 - **Health Check:** ilk yayından sonra eklenecek
