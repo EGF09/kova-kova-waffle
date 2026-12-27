@@ -104,11 +104,12 @@ erDiagram
 
 ## API Özeti
 
-Oyuncu oluşturulunca rastgele bir anahtar verilir. Sıralama, sağlık kontrolü ve oyuncu oluşturma dışındaki istekler bu anahtarı `Authorization: Bearer <anahtar>` başlığında gönderir. Veritabanında anahtarın yalnızca özeti (hash) saklanır.
+Oyuncu oluşturulunca rastgele bir anahtar verilir. Sıralama, katalog, sağlık kontrolü ve oyuncu oluşturma dışındaki istekler bu anahtarı `Authorization: Bearer <anahtar>` başlığında gönderir. Veritabanında anahtarın yalnızca özeti (hash) saklanır.
 
 | Uç nokta | Görevi | Başlıca hatalar |
 | :--- | :--- | :--- |
 | `GET /health` | Uygulama ve veritabanı durumu | `503` veritabanına ulaşılamıyor |
+| `GET /api/catalog` | Fiyatlar, kapasiteler ve pişme aralıkları. Ekran bu sayıları ayrıca yazmaz. | - |
 | `POST /api/players` | Takma adla yeni oyun | `422` geçersiz takma ad |
 | `GET /api/state` | Para, stok, geliştirmeler, gün ve siparişler | `401` geçersiz anahtar |
 | `POST /api/stock/purchases` | Malzeme satın alma (gün başlamadan) | `409 NOT_ENOUGH_MONEY`, `409 DAY_IN_PROGRESS` |
@@ -142,6 +143,8 @@ Gün, süresi dolunca veya açık sipariş kalmayınca biter. Bunun için ayrı 
 
 Kurala uygun ama çok hatalı kovayı müşteri almaz: yanıt `200` ve `accepted: false` olur, malzemeler harcanır, sipariş `rejected` olarak kapanır.
 
+Kabul edilen bir servisin yanıtı: `{"accepted": true, "mistakes": 0, "payment": 50, "tip": 12, "money": 162}`
+
 Hata yanıtlarının biçimi ortaktır: `{"code": "BUCKET_OVERFLOW", "message": "Orta kova en fazla 5 malzeme alır."}`
 
 ### Sabit kodlar
@@ -153,6 +156,25 @@ Hata yanıtlarının biçimi ortaktır: `{"code": "BUCKET_OVERFLOW", "message": 
 | Meyve | `strawberry`, `banana`, `kiwi`, `blueberry` |
 | Süsleme | `pistachio`, `hazelnut`, `sprinkles` |
 | Geliştirme | `fast_machine`, `second_machine`, `patient_customers` |
+
+Alan adı veya türü yanlış isteklere `422 INVALID_REQUEST`, veritabanına ulaşılamayan isteklere `503 DATABASE_UNAVAILABLE` döner.
+
+### Oyun sayıları (ilk sürüm)
+
+Sayılar `src/game/` içindedir, zorluk ayarında değişebilir.
+
+| Konu | Değer |
+| :--- | :--- |
+| Başlangıç parası | 100 |
+| Kova ücreti | Küçük 30, orta 50, büyük 70 |
+| Pişme aralığı | 4-7 saniye, `fast_machine` ile 2-5 saniye |
+| Müşteri sayısı | 1. gün 5, her gün bir fazla. Aynı anda en fazla 3 müşteri bekler. |
+| Sabır | 1. gün 45 saniye, her gün 3 saniye az. `patient_customers` ile 1,5 katı. |
+| Hata sayısı | Eksik ve fazla malzemeden büyük olanı, kova boyu yanlışsa bir fazlası |
+| Ret | Hata sayısı istenen malzemenin yarısını geçerse müşteri kovayı almaz |
+| Bahşiş | En fazla ücretin %30'u. Kalan sabırla azalır, bir hatada yarıya, iki hatada sıfıra iner. |
+
+`second_machine` yalnızca ekranda ikinci bir pişirme yeri açar, sunucu kurallarını değiştirmez.
 
 ## Mimari Kararlar (ADR)
 

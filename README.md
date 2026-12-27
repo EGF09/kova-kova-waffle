@@ -16,6 +16,7 @@ docker compose up --build
 
 - Uygulama: http://localhost:8000
 - Sağlık kontrolü: http://localhost:8000/health
+- API'yi tarayıcıdan deneme: http://localhost:8000/docs
 
 ## Geliştirme
 Python 3.13 veya üstü gerekir. Testler gerçek bir PostgreSQL kullanır.

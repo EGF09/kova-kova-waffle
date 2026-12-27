@@ -1,0 +1,243 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
+
+from src.db import get_session
+from src.main import app
+from tests.conftest import Game
+
+
+def assert_error(response, status, code):
+    assert (response.status_code, response.json()["code"]) == (status, code), response.text
+    assert response.json()["message"]
+
+
+def test_new_player_starts_with_money_and_empty_stock(game):
+    state = game.state()
+
+    assert state["money"] == 100
+    assert set(state["stock"].values()) == {0}
+    assert len(state["stock"]) == 10
+    assert state["day"] is None
+
+
+@pytest.mark.parametrize("nickname", ["", " a ", "x" * 21, "<script>", "a\x00b"])
+def test_invalid_nickname_is_rejected(client, nickname):
+    response = client.post("/api/players", json={"nickname": nickname})
+    assert_error(response, 422, "INVALID_REQUEST")
+
+
+def test_turkish_nickname_is_accepted(client):
+    response = client.post("/api/players", json={"nickname": " Tuğba Işık "})
+    assert response.json()["state"]["nickname"] == "Tuğba Işık"
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer yanlis"}])
+def test_token_is_required(client, headers):
+    assert_error(client.get("/api/state", headers=headers), 401, "INVALID_TOKEN")
+    assert_error(client.post("/api/days", headers=headers), 401, "INVALID_TOKEN")
+
+
+def test_buying_stock_spends_money(game):
+    response = game.post("/stock/purchases", {"ingredient": "strawberry", "quantity": 5})
+
+    assert response.json()["money"] == 80
+    assert response.json()["stock"]["strawberry"] == 5
+
+
+def test_stock_needs_enough_money(game):
+    response = game.post("/stock/purchases", {"ingredient": "pistachio", "quantity": 17})
+
+    assert_error(response, 409, "NOT_ENOUGH_MONEY")
+    assert game.state()["money"] == 100
+    assert game.state()["stock"]["pistachio"] == 0
+
+
+@pytest.mark.parametrize("quantity", [0, -5])
+def test_quantity_must_be_positive(game, quantity):
+    response = game.post("/stock/purchases", {"ingredient": "kiwi", "quantity": quantity})
+    assert_error(response, 422, "INVALID_REQUEST")
+
+
+def test_upgrade_needs_enough_money(game):
+    response = game.post("/upgrades", {"upgrade": "fast_machine"})
+
+    assert_error(response, 409, "NOT_ENOUGH_MONEY")
+    assert game.state()["upgrades"] == []
+
+
+def earn(game, amount):
+    """Kusursuz servis yaparak istenen paraya ulaşır, günü bitirir."""
+    for order in game.start_day():
+        game.wait_for(order)
+        assert game.serve(order).json()["accepted"]
+    assert game.state()["money"] >= amount
+
+
+def test_upgrade_can_be_bought_only_once(stocked):
+    earn(stocked, 240)
+
+    bought = stocked.post("/upgrades", {"upgrade": "patient_customers"})
+
+    assert bought.json()["upgrades"] == ["patient_customers"]
+    assert_error(stocked.post("/upgrades", {"upgrade": "patient_customers"}), 409, "ALREADY_OWNED")
+
+
+def test_shop_is_closed_during_the_day(game):
+    game.start_day()
+
+    purchase = {"ingredient": "banana", "quantity": 1}
+    assert_error(game.post("/stock/purchases", purchase), 409, "DAY_IN_PROGRESS")
+    assert_error(game.post("/upgrades", {"upgrade": "fast_machine"}), 409, "DAY_IN_PROGRESS")
+    assert_error(game.post("/days"), 409, "DAY_IN_PROGRESS")
+
+
+def test_correct_order_earns_money_and_uses_stock(stocked):
+    order = stocked.start_day()[0]
+    stocked.wait_for(order)
+
+    result = stocked.serve(order).json()
+    state = stocked.state()
+
+    price = {"small": 30, "medium": 50, "large": 70}[order["bucket_size"]]
+    assert result["accepted"] and result["mistakes"] == 0
+    assert result["payment"] == price and result["tip"] > 0
+    assert state["money"] == 100 + price + result["tip"]
+    assert state["total_earned"] == price + result["tip"]
+    assert all(state["stock"][item] == 49 for item in order["ingredients"])
+
+
+def test_very_wrong_order_is_refused_by_customer(stocked):
+    order = stocked.start_day()[0]
+    stocked.wait_for(order)
+
+    result = stocked.serve(order, ingredients=[]).json()
+
+    assert result["accepted"] is False
+    assert stocked.state()["money"] == 100
+    assert_error(stocked.serve(order), 409, "ORDER_CLOSED")
+
+
+def test_expired_order_is_rejected(stocked):
+    order = stocked.start_day()[0]
+    stocked.wait_for(order, seconds=60)
+
+    assert_error(stocked.serve(order), 409, "ORDER_EXPIRED")
+    assert stocked.state()["money"] == 100
+
+
+def test_order_cannot_be_served_before_customer_arrives(stocked):
+    order = stocked.start_day()[0]
+    assert_error(stocked.serve(order), 409, "ORDER_NOT_ARRIVED")
+
+
+def test_order_cannot_be_served_twice(stocked):
+    order = stocked.start_day()[0]
+    stocked.wait_for(order)
+    money = stocked.serve(order).json()["money"]
+
+    assert_error(stocked.serve(order), 409, "ORDER_CLOSED")
+    assert stocked.state()["money"] == money
+
+
+def test_only_one_of_simultaneous_servings_is_paid(stocked):
+    order = stocked.start_day()[0]
+    stocked.wait_for(order)
+    count = 5
+    barrier = Barrier(count)
+
+    def serve(_):
+        rival = Game.__new__(Game)
+        rival.client, rival.headers = TestClient(app), stocked.headers
+        barrier.wait()
+        return rival.serve(order)
+
+    with ThreadPoolExecutor(count) as pool:
+        responses = list(pool.map(serve, range(count)))
+
+    paid = [response.json() for response in responses if response.status_code == 200]
+    assert len(paid) == 1
+    assert stocked.state()["money"] == 100 + paid[0]["payment"] + paid[0]["tip"]
+
+
+def test_missing_ingredients_cannot_be_used(game):
+    order = game.start_day()[0]
+    game.wait_for(order)
+
+    assert_error(game.serve(order), 409, "OUT_OF_STOCK")
+    assert game.state()["day"]["orders"][0]["status"] == "open"
+
+
+@pytest.mark.parametrize(
+    ("changes", "wait", "code"),
+    [
+        ({"baked_ms": 1000}, 5, "WAFFLE_RAW"),
+        ({"baked_ms": 9000}, 10, "WAFFLE_BURNT"),
+        ({"baked_ms": 6000}, 5, "INVALID_BAKE_TIME"),
+        ({"bucket_size": "small", "ingredients": ["kiwi"] * 4}, 5, "BUCKET_OVERFLOW"),
+    ],
+)
+def test_rule_violations_keep_order_open(stocked, changes, wait, code):
+    order = stocked.start_day()[0]
+    stocked.wait_for(order, seconds=wait)
+
+    assert_error(stocked.serve(order, **changes), 422, code)
+    assert stocked.state()["day"]["orders"][0]["status"] == "open"
+    assert stocked.state()["stock"]["kiwi"] == 50
+
+
+def test_other_players_order_is_not_found(stocked, client, clock):
+    order = stocked.start_day()[0]
+    stocked.wait_for(order)
+
+    assert_error(Game(client, clock, "Tuba").serve(order), 404, "ORDER_NOT_FOUND")
+
+
+def play_all_days(game, serve_count):
+    for _ in range(5):
+        for order in game.start_day()[:serve_count]:
+            game.wait_for(order)
+            assert game.serve(order).status_code == 200
+        game.finish_day()
+
+
+def test_game_finishes_after_five_days(game):
+    play_all_days(game, serve_count=0)
+
+    assert game.state()["game_finished"] is True
+    assert_error(game.post("/days"), 409, "GAME_FINISHED")
+
+
+def test_leaderboard_orders_finished_games_by_earnings(stocked, client, clock):
+    play_all_days(stocked, serve_count=4)
+    poor = Game(client, clock, "Kazanmayan")
+    play_all_days(poor, serve_count=0)
+    Game(client, clock, "Bitirmeyen").start_day()
+
+    rows = client.get("/api/leaderboard").json()
+
+    names = [row["nickname"] for row in rows]
+    earnings = [row["total_earned"] for row in rows]
+    assert earnings == sorted(earnings, reverse=True)
+    assert earnings[0] == stocked.state()["total_earned"] > 0
+    assert "Kazanmayan" in names and "Bitirmeyen" not in names
+    assert [row["rank"] for row in rows] == list(range(1, len(rows) + 1))
+
+
+def test_database_failure_returns_readable_error(client):
+    def broken():
+        raise OperationalError("SELECT 1", {}, Exception("kapalı"))
+
+    app.dependency_overrides[get_session] = broken
+
+    assert_error(client.get("/api/leaderboard"), 503, "DATABASE_UNAVAILABLE")
+
+
+def test_catalog_lists_prices(client):
+    catalog = client.get("/api/catalog").json()
+
+    assert catalog["capacity"] == {"small": 3, "medium": 5, "large": 7}
+    assert len(catalog["ingredient_prices"]) == 10

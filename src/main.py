@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.api import errors, routes
 from src.db import get_engine, ping
 
 logging.basicConfig(
@@ -19,6 +20,8 @@ logging.basicConfig(
 logger = logging.getLogger("waffle")
 
 app = FastAPI(title="Kova Kova Waffle")
+errors.register(app)
+app.include_router(routes.router)
 
 
 @app.get("/health")
