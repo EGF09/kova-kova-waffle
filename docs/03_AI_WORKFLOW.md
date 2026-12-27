@@ -33,3 +33,9 @@ Bu günlük geliştirme sürerken güncellenir.
 - **Nasıl fark edildi:** Lint ve 7 test geçti, ama PR'daki SonarCloud taraması 2'si yüksek önemde 6 güvenlik uyarısı verdi.
 - **Nasıl düzeltildi:** Yerel veritabanı şifresiz ve yalnızca bilgisayarın kendisinden erişilebilir hale getirildi, paketler özetleriyle (hash) kilitlendi. Gerçek bir şifre sızmadı.
 - **Çıkarılan ders:** Testlerin geçmesi kodun güvenli olduğunu göstermez, tarama sonucu da okunmalıdır.
+
+### Vaka 3: Hiç çalışmayan CI (27 Aralık)
+- **Ne oldu:** YZ, Vaka 2'yi düzeltirken `ci.yml` içine tırnaksız `:all: ` içeren bir komut yazdı. YAML bunu ayrı bir alan sandı, dosya geçersiz oldu ve GitHub testleri hiç başlatmadı.
+- **Nasıl fark edildi:** PR'da SonarCloud yeşildi, ama kontrol listesinde `lint-and-test` ve `docker` işleri yoktu.
+- **Nasıl düzeltildi:** Komut çok satırlı `run: |` biçimine alındı ve dosya yüklenmeden önce bir YAML okuyucuyla doğrulandı.
+- **Çıkarılan ders:** Kırmızı kontrol olmaması yetmez, beklenen kontrollerin gerçekten çalıştığına da bakılmalıdır.
