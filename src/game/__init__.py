@@ -1,1 +1,1 @@
-"""Sunucuda çalışan, veritabanı ve saatten bağımsız oyun kuralları."""
+"""Oyun kuralları. Veritabanını ve saati bilmez, değerleri parametre olarak alır."""

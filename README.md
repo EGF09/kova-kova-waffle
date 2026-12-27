@@ -16,9 +16,10 @@ docker compose up --build
 
 - Uygulama: http://localhost:8000
 - Sağlık kontrolü: http://localhost:8000/health
+- API'yi tarayıcıdan deneme: http://localhost:8000/docs
 
 ## Geliştirme
-Oyun kurallarını PostgreSQL başlatmadan `pytest tests/test_game.py` ile sınayabilirsiniz. [Servis kuralları ve puanlama](docs/02_ARCHITECTURE.md#servis-kuralları-ve-puanlama) pişirme sürelerini ve kazanç hesabını açıklar.
+Test ortamını aşağıdaki adımlarla hazırladıktan sonra yalnızca oyun kurallarını sınamak için test komutunda `pytest tests/test_game.py` kullanın. [Mimari belgesi](docs/02_ARCHITECTURE.md) pişirme sürelerini ve kazanç hesabını açıklar.
 
 Python 3.13 veya üstü gerekir. Entegrasyon testleri gerçek bir PostgreSQL kullanır.
 

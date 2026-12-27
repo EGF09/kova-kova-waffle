@@ -1,9 +1,16 @@
 """PostgreSQL bağlantısı."""
 
 import os
+from collections.abc import Iterator
 from functools import lru_cache
+from threading import Lock
 
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from src.db.models import Base
+
+_setup_lock = Lock()
 
 
 def normalize_url(url: str) -> str:
@@ -30,3 +37,18 @@ def ping(engine: Engine) -> None:
     """Veritabanına ulaşılamıyorsa SQLAlchemyError fırlatır."""
     with engine.connect() as connection:
         connection.execute(text("SELECT 1"))
+
+
+@lru_cache
+def _session_factory() -> sessionmaker[Session]:
+    engine = get_engine()
+    Base.metadata.create_all(engine)
+    return sessionmaker(engine)
+
+
+def get_session() -> Iterator[Session]:
+    # Tablolar ilk istekte kurulur. Böylece veritabanı geç açılsa da uygulama çökmez.
+    with _setup_lock:
+        factory = _session_factory()
+    with factory() as session:
+        yield session

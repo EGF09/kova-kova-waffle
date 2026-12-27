@@ -104,11 +104,12 @@ erDiagram
 
 ## API Özeti
 
-Oyuncu oluşturulunca rastgele bir anahtar verilir. Sıralama, sağlık kontrolü ve oyuncu oluşturma dışındaki istekler bu anahtarı `Authorization: Bearer <anahtar>` başlığında gönderir. Veritabanında anahtarın yalnızca özeti (hash) saklanır.
+Oyuncu oluşturulunca rastgele bir anahtar verilir. Sıralama, katalog, sağlık kontrolü ve oyuncu oluşturma dışındaki istekler bu anahtarı `Authorization: Bearer <anahtar>` başlığında gönderir. Veritabanında anahtarın yalnızca özeti (hash) saklanır.
 
 | Uç nokta | Görevi | Başlıca hatalar |
 | :--- | :--- | :--- |
 | `GET /health` | Uygulama ve veritabanı durumu | `503` veritabanına ulaşılamıyor |
+| `GET /api/catalog` | Fiyatlar, kapasiteler ve pişme aralıkları. Ekran bu sayıları ayrıca yazmaz. | - |
 | `POST /api/players` | Takma adla yeni oyun | `422` geçersiz takma ad |
 | `GET /api/state` | Para, stok, geliştirmeler, gün ve siparişler | `401` geçersiz anahtar |
 | `POST /api/stock/purchases` | Malzeme satın alma (gün başlamadan) | `409 NOT_ENOUGH_MONEY`, `409 DAY_IN_PROGRESS` |
@@ -142,6 +143,8 @@ Gün, süresi dolunca veya açık sipariş kalmayınca biter. Bunun için ayrı 
 
 Kurala uygun ama çok hatalı kovayı müşteri almaz: yanıt `200` ve `accepted: false` olur, malzemeler harcanır, sipariş `rejected` olarak kapanır.
 
+Kabul edilen bir servisin yanıtı: `{"accepted": true, "mistakes": 0, "payment": 50, "tip": 12, "money": 162}`
+
 Hata yanıtlarının biçimi ortaktır: `{"code": "BUCKET_OVERFLOW", "message": "Orta kova en fazla 5 malzeme alır."}`
 
 ### Sabit kodlar
@@ -154,20 +157,26 @@ Hata yanıtlarının biçimi ortaktır: `{"code": "BUCKET_OVERFLOW", "message": 
 | Süsleme | `pistachio`, `hazelnut`, `sprinkles` |
 | Geliştirme | `fast_machine`, `second_machine`, `patient_customers` |
 
-### Servis kuralları ve puanlama
+Alan adı veya türü yanlış isteklere `422 INVALID_REQUEST`, veritabanına ulaşılamayan isteklere `503 DATABASE_UNAVAILABLE` döner.
 
-`src/game/rules.py` içindeki `generate_order(rng)` her siparişe bir sos, bir meyve ve bir süsleme koyar. Kalan yerlere kapasiteyi aşmadan rastgele farklı malzemeler ekleyebilir.
+### Oyun sayıları (ilk sürüm)
 
-`serve` siparişi ve hazırlanan kovayı karşılaştırır. API, müşterinin gelişinden beri geçen süreyi ve toplam sabır süresini milisaniye olarak verir. Sabır süresine ulaşıldığında servis kapanır. Aynı malzemenin her kullanımı bir stok birimi gerektirir.
+Servis sırasında API, müşterinin gelişinden beri geçen süreyi ve toplam sabrı saniye olarak `timing_error` fonksiyonuna iletir. Sabır süresine ulaşıldığında servis kapanır. `has_stock` aynı malzemenin tüm kullanımlarını karşılayacak stok arar. Stok kaydını yalnızca API değiştirir.
 
-İlk oynanış denemeleri için seçilen değerler şunlardır.
+Sayılar `src/game/` içindedir, zorluk ayarında değişebilir.
 
-- Normal makinede 4–6 saniye, hızlı makinede 3–5 saniye arası tam pişmiş sayılır. İki sınır da dahildir.
-- Küçük, orta ve büyük kovanın taban ödemesi sırasıyla 30, 50 ve 70 birimdir.
-- Katman sırası puanı etkilemez. Eksik ve fazla malzeme adetlerinden büyük olanı hata sayısını verir. Örneğin çilek yerine muz koymak tek hatadır.
-- Hatasız serviste 10, tek hatada 5 birim bahşiş verilir. Yanlış kova boyunda veya en az iki hatada müşteri kovayı reddeder ve kazanç sıfır olur.
+| Konu | Değer |
+| :--- | :--- |
+| Başlangıç parası | 100 |
+| Kova ücreti | Küçük 30, orta 50, büyük 70 |
+| Pişme aralığı | 4-7 saniye, `fast_machine` ile 2-5 saniye |
+| Müşteri sayısı | 1. gün 5, her gün bir fazla. Aynı anda en fazla 3 müşteri bekler. |
+| Sabır | 1. gün 45 saniye, her gün 3 saniye az. `patient_customers` ile 1,5 katı. |
+| Hata sayısı | Eksik ve fazla malzemeden büyük olanı, kova boyu yanlışsa bir fazlası |
+| Ret | Hata sayısı istenen malzemenin yarısını geçerse müşteri kovayı almaz |
+| Bahşiş | En fazla ücretin %30'u. Kalan sabırla azalır, bir hatada yarıya, iki hatada sıfıra iner. |
 
-`ServiceError` oluşursa stok ve para değişmez. `Sale` dönerse API, müşteri kovayı reddetse bile kullanılan malzemeleri stoktan düşer ve siparişi kapatır. Kasaya yalnızca `earnings` (ödeme ve bahşiş toplamı) eklenir.
+`second_machine` yalnızca ekranda ikinci bir pişirme yeri açar, sunucu kurallarını değiştirmez.
 
 ## Mimari Kararlar (ADR)
 

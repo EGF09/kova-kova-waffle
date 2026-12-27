@@ -1,82 +1,117 @@
+"""Sipariş üretme, pişme, kapasite ve kazanç kuralları."""
+
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from random import Random
 
-CAPACITY = {"small": 3, "medium": 5, "large": 7}
-PRICES = {"small": 30, "medium": 50, "large": 70}
-SAUCES = ("milk_chocolate", "white_chocolate", "dark_chocolate")
-FRUITS = ("strawberry", "banana", "kiwi", "blueberry")
-TOPPINGS = ("pistachio", "hazelnut", "sprinkles")
-INGREDIENTS = SAUCES + FRUITS + TOPPINGS
+from src.game.catalog import (
+    BUCKET_NAMES,
+    BUCKET_PRICES,
+    CAPACITY,
+    SAUCES,
+    Bucket,
+    Ingredient,
+    Upgrade,
+)
+
+MAX_WAITING_CUSTOMERS = 3
+MAX_TIP_RATE = 0.3
+
+
+class RuleError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
 
 
 @dataclass(frozen=True)
-class Bucket:
-    bucket_size: str
-    ingredients: tuple[str, ...]
-
-    def __post_init__(self):
-        if self.bucket_size not in CAPACITY or not set(self.ingredients).issubset(INGREDIENTS):
-            raise ValueError("Geçersiz kova boyu veya malzeme")
+class PlannedOrder:
+    bucket_size: Bucket
+    ingredients: list[Ingredient]
+    arrives_after: float  # gün başından itibaren saniye
+    expires_after: float
 
 
 @dataclass(frozen=True)
-class Sale:
+class ServeResult:
     accepted: bool
+    mistakes: int
     payment: int
     tip: int
 
-    @property
-    def earnings(self) -> int:
-        return self.payment + self.tip
+
+def generate_orders(day_number: int, upgrades: Collection[str], rng: Random) -> list[PlannedOrder]:
+    """Günler ilerledikçe müşteri sayısı artar, sabır azalır."""
+    patience = 48 - 3 * day_number
+    if Upgrade.PATIENT_CUSTOMERS in upgrades:
+        patience *= 1.5
+    extras = [item for item in Ingredient if item not in SAUCES]
+
+    orders: list[PlannedOrder] = []
+    arrival = 2.0
+    for index in range(4 + day_number):
+        if index >= MAX_WAITING_CUSTOMERS:
+            arrival = max(arrival, orders[index - MAX_WAITING_CUSTOMERS].expires_after)
+        bucket = rng.choice(list(Bucket))
+        size = rng.randint(CAPACITY[bucket] - 1, CAPACITY[bucket])
+        ingredients = [rng.choice(SAUCES), *rng.sample(extras, size - 1)]
+        orders.append(PlannedOrder(bucket, ingredients, arrival, arrival + patience))
+        arrival += rng.uniform(6, 12)
+    return orders
 
 
-class ServiceError(ValueError):
-    def __init__(self, code: str):
-        self.code = code
-        super().__init__(code)
+def bake_range_ms(upgrades: Collection[str]) -> tuple[int, int]:
+    """Waffle'ın ne çiğ ne yanık olduğu süre aralığı."""
+    return (2000, 5000) if Upgrade.FAST_MACHINE in upgrades else (4000, 7000)
 
 
-def generate_order(rng: Random) -> Bucket:
-    size = rng.choice(tuple(CAPACITY))
-    layers = [rng.choice(group) for group in (SAUCES, FRUITS, TOPPINGS)]
-    remaining = [item for item in INGREDIENTS if item not in layers]
-    layers.extend(rng.sample(remaining, rng.randint(0, CAPACITY[size] - len(layers))))
-    return Bucket(size, tuple(layers))
+def check_waffle(baked_ms: int, upgrades: Collection[str]) -> None:
+    ready, burnt = bake_range_ms(upgrades)
+    if baked_ms < ready:
+        raise RuleError("WAFFLE_RAW", "Waffle henüz çiğ.")
+    if baked_ms > burnt:
+        raise RuleError("WAFFLE_BURNT", "Waffle yandı, yenisini pişirin.")
 
 
-def serve(
-    order: Bucket,
-    prepared: Bucket,
-    *,
-    stock: Mapping[str, int],
-    elapsed_ms: int,
-    patience_ms: int,
-    baked_ms: int,
-    fast_machine: bool = False,
-) -> Sale:
-    """Süreler müşteri gelişine göredir. Stok ve para kaydı çağırana aittir."""
-    if elapsed_ms < 0:
-        raise ServiceError("ORDER_NOT_ARRIVED")
-    if elapsed_ms >= patience_ms:
-        raise ServiceError("ORDER_EXPIRED")
-    if not 0 <= baked_ms <= elapsed_ms:
-        raise ServiceError("INVALID_BAKE_TIME")
-    minimum, maximum = (3000, 5000) if fast_machine else (4000, 6000)
-    if baked_ms < minimum:
-        raise ServiceError("WAFFLE_RAW")
-    if baked_ms > maximum:
-        raise ServiceError("WAFFLE_BURNT")
-    if len(prepared.ingredients) > CAPACITY[prepared.bucket_size]:
-        raise ServiceError("BUCKET_OVERFLOW")
-    used = Counter(prepared.ingredients)
-    if any(stock.get(item, 0) < quantity for item, quantity in used.items()):
-        raise ServiceError("OUT_OF_STOCK")
+def check_capacity(bucket: Bucket, ingredients: Sequence[str]) -> None:
+    if len(ingredients) > CAPACITY[bucket]:
+        raise RuleError(
+            "BUCKET_OVERFLOW",
+            f"{BUCKET_NAMES[bucket]} kova en fazla {CAPACITY[bucket]} malzeme alır.",
+        )
 
-    # Bir malzemeyi başka biriyle değiştirmek tek hata sayılır.
-    wanted = Counter(order.ingredients)
-    mistakes = max((wanted - used).total(), (used - wanted).total())
-    if order.bucket_size != prepared.bucket_size or mistakes >= 2:
-        return Sale(False, 0, 0)
-    return Sale(True, PRICES[order.bucket_size], 10 if mistakes == 0 else 5)
+
+def timing_error(elapsed: float, patience: float) -> str | None:
+    """Gelişten beri geçen süre ve toplam sabır saniye cinsindendir."""
+    if elapsed < 0:
+        return "ORDER_NOT_ARRIVED"
+    if elapsed >= patience:
+        return "ORDER_EXPIRED"
+    return None
+
+
+def has_stock(stock: Mapping[str, int], used: Mapping[str, int]) -> bool:
+    return all(stock.get(item, 0) >= count for item, count in used.items())
+
+
+def evaluate(
+    wanted_bucket: Bucket,
+    wanted: Sequence[str],
+    bucket: Bucket,
+    given: Sequence[str],
+    patience_left: float,
+) -> ServeResult:
+    """patience_left, müşterinin kalan sabrının 0 ile 1 arasındaki oranıdır."""
+    missing = (Counter(wanted) - Counter(given)).total()
+    extra = (Counter(given) - Counter(wanted)).total()
+    mistakes = max(missing, extra) + (bucket != wanted_bucket)
+    if mistakes * 2 > len(wanted):
+        return ServeResult(False, mistakes, 0, 0)
+
+    payment = BUCKET_PRICES[wanted_bucket]
+    tip_share = max(0, 2 - mistakes) / 2
+    return ServeResult(
+        True, mistakes, payment, round(payment * MAX_TIP_RATE * patience_left * tip_share)
+    )

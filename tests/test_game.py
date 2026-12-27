@@ -2,101 +2,97 @@ from random import Random
 
 import pytest
 
-from src.game.rules import (
-    CAPACITY,
-    FRUITS,
-    INGREDIENTS,
-    SAUCES,
-    TOPPINGS,
-    Bucket,
-    Sale,
-    ServiceError,
-    generate_order,
-    serve,
-)
+from src.game import rules
+from src.game.catalog import CAPACITY, SAUCES, Bucket, Upgrade
 
 LAYERS = ("milk_chocolate", "banana", "hazelnut")
-ORDER = Bucket("small", LAYERS)
 
 
-def attempt(order=ORDER, prepared=ORDER, **changes):
-    params = dict(
-        stock=dict.fromkeys(INGREDIENTS, 10), elapsed_ms=7000, patience_ms=10000, baked_ms=5000
+@pytest.mark.parametrize(
+    "bucket,limit,price", [(Bucket.SMALL, 3, 30), (Bucket.MEDIUM, 5, 50), (Bucket.LARGE, 7, 70)]
+)
+def test_full_bucket_and_overflow(bucket, limit, price):
+    full = ["banana"] * limit
+    rules.check_capacity(bucket, full)
+    assert rules.evaluate(bucket, full, bucket, full, 1).payment == price
+    with pytest.raises(rules.RuleError) as error:
+        rules.check_capacity(bucket, full + ["banana"])
+    assert error.value.code == "BUCKET_OVERFLOW"
+
+
+@pytest.mark.parametrize(
+    "upgrades,start,end", [([], 4000, 7000), ([Upgrade.FAST_MACHINE], 2000, 5000)]
+)
+def test_bake_limits(upgrades, start, end):
+    rules.check_waffle(start, upgrades)
+    rules.check_waffle(end, upgrades)
+    for duration, code in [(start - 1, "WAFFLE_RAW"), (end + 1, "WAFFLE_BURNT")]:
+        with pytest.raises(rules.RuleError) as error:
+            rules.check_waffle(duration, upgrades)
+        assert error.value.code == code
+
+
+@pytest.mark.parametrize(
+    "given,bucket,mistakes,tip",
+    [
+        (LAYERS[::-1], Bucket.SMALL, 0, 9),
+        (LAYERS[:2], Bucket.SMALL, 1, 4),
+        ((*LAYERS[:2], "kiwi"), Bucket.SMALL, 1, 4),
+        ((*LAYERS[:2], "banana"), Bucket.SMALL, 1, 4),
+        (LAYERS, Bucket.MEDIUM, 1, 4),
+        (LAYERS[:1], Bucket.SMALL, 2, 0),
+    ],
+)
+def test_match_and_tip(given, bucket, mistakes, tip):
+    result = rules.evaluate(Bucket.SMALL, LAYERS, bucket, given, 1)
+    accepted = mistakes < 2
+    assert result == rules.ServeResult(accepted, mistakes, 30 if accepted else 0, tip)
+
+
+def test_half_missing_is_accepted_without_tip():
+    wanted = (*LAYERS, "kiwi")
+    assert rules.evaluate(Bucket.MEDIUM, wanted, Bucket.MEDIUM, LAYERS[:2], 1) == rules.ServeResult(
+        True, 2, 50, 0
     )
-    return serve(order, prepared, **(params | changes))
 
 
 @pytest.mark.parametrize(
-    "size,limit,price", [("small", 3, 30), ("medium", 5, 50), ("large", 7, 70)]
-)
-def test_full_bucket_and_overflow(size, limit, price):
-    full = Bucket(size, INGREDIENTS[:limit])
-    assert attempt(full, full) == Sale(True, price, 10)
-    with pytest.raises(ServiceError, match="BUCKET_OVERFLOW"):
-        attempt(full, Bucket(size, INGREDIENTS[: limit + 1]))
-
-
-@pytest.mark.parametrize(
-    "changes,code",
+    "elapsed,expected",
     [
-        ({"elapsed_ms": -1}, "ORDER_NOT_ARRIVED"),
-        ({"elapsed_ms": 10000}, "ORDER_EXPIRED"),
-        ({"baked_ms": -1}, "INVALID_BAKE_TIME"),
-        ({"baked_ms": 7001}, "INVALID_BAKE_TIME"),
-        ({"baked_ms": 3999}, "WAFFLE_RAW"),
-        ({"baked_ms": 6001}, "WAFFLE_BURNT"),
-        ({"baked_ms": 2999, "fast_machine": True}, "WAFFLE_RAW"),
-        ({"baked_ms": 5001, "fast_machine": True}, "WAFFLE_BURNT"),
-        ({"stock": {}}, "OUT_OF_STOCK"),
+        (-1, "ORDER_NOT_ARRIVED"),
+        (0, None),
+        (9999, None),
+        (10000, "ORDER_EXPIRED"),
+        (10001, "ORDER_EXPIRED"),
     ],
 )
-def test_service_errors(changes, code):
-    with pytest.raises(ServiceError) as error:
-        attempt(**changes)
-    assert error.value.code == code
+def test_patience(elapsed, expected):
+    assert rules.timing_error(elapsed, 10000) == expected
 
 
-@pytest.mark.parametrize("fast,baked", [(False, 4000), (False, 6000), (True, 3000), (True, 5000)])
-def test_inclusive_bake_limits_before_expiry(fast, baked):
-    assert attempt(fast_machine=fast, baked_ms=baked, elapsed_ms=9999).earnings == 40
+@pytest.mark.parametrize("quantity,expected", [(0, False), (1, False), (2, True), (3, True)])
+def test_repeated_ingredient(quantity, expected):
+    stock = {"banana": quantity}
+    assert rules.has_stock(stock, {"banana": 2}) is expected
+    assert stock == {"banana": quantity}
 
 
-def test_repeated_ingredient_requires_two_units_without_mutating_stock():
-    double = Bucket("small", ("banana", "banana"))
-    stock = {"banana": 1}
-    with pytest.raises(ServiceError, match="OUT_OF_STOCK"):
-        attempt(double, double, stock=stock)
-    stock["banana"] = 2
-    assert attempt(double, double, stock=stock).accepted
-    assert stock == {"banana": 2}
+def test_tip_decreases_with_time():
+    assert rules.evaluate(Bucket.SMALL, LAYERS, Bucket.SMALL, LAYERS, 0.5).tip == 4
 
 
-@pytest.mark.parametrize(
-    "prepared,expected",
-    [
-        (Bucket("small", LAYERS[::-1]), Sale(True, 30, 10)),
-        (Bucket("small", LAYERS[:2]), Sale(True, 30, 5)),
-        (Bucket("small", (*LAYERS[:2], "kiwi")), Sale(True, 30, 5)),
-        (Bucket("small", LAYERS[:1]), Sale(False, 0, 0)),
-        (Bucket("medium", LAYERS), Sale(False, 0, 0)),
-    ],
-)
-def test_match_and_tip(prepared, expected):
-    assert attempt(prepared=prepared) == expected
+@pytest.mark.parametrize("day", range(1, 6))
+def test_generated_orders(day):
+    orders = rules.generate_orders(day, [], Random(42))
+    assert len(orders) == 4 + day
+    for index, order in enumerate(orders):
+        assert len(order.ingredients) <= CAPACITY[order.bucket_size]
+        assert len(set(order.ingredients).intersection(SAUCES)) == 1
+        assert order.expires_after - order.arrives_after == pytest.approx(48 - 3 * day)
+        if index >= 3:
+            assert order.arrives_after >= orders[index - 3].expires_after
 
 
-def test_generated_orders_are_playable():
-    rng = Random(42)
-    orders = [generate_order(rng) for _ in range(100)]
-    assert {order.bucket_size for order in orders} == set(CAPACITY)
-    for order in orders:
-        assert all(
-            set(group).intersection(order.ingredients) for group in (SAUCES, FRUITS, TOPPINGS)
-        )
-        assert attempt(order, order).accepted
-
-
-@pytest.mark.parametrize("size,items", [("unknown", LAYERS), ("small", ("unknown",))])
-def test_unknown_codes(size, items):
-    with pytest.raises(ValueError):
-        Bucket(size, items)
+def test_patient_customers():
+    first = rules.generate_orders(1, [Upgrade.PATIENT_CUSTOMERS], Random(1))[0]
+    assert first.expires_after - first.arrives_after == 67.5
