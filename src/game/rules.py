@@ -1,0 +1,104 @@
+"""Sipariş üretme, pişme, kapasite ve kazanç kuralları."""
+
+from collections import Counter
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass
+from random import Random
+
+from src.game.catalog import (
+    BUCKET_NAMES,
+    BUCKET_PRICES,
+    CAPACITY,
+    SAUCES,
+    Bucket,
+    Ingredient,
+    Upgrade,
+)
+
+MAX_WAITING_CUSTOMERS = 3
+MAX_TIP_RATE = 0.3
+
+
+class RuleError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass(frozen=True)
+class PlannedOrder:
+    bucket_size: Bucket
+    ingredients: list[Ingredient]
+    arrives_after: float  # gün başından itibaren saniye
+    expires_after: float
+
+
+@dataclass(frozen=True)
+class ServeResult:
+    accepted: bool
+    mistakes: int
+    payment: int
+    tip: int
+
+
+def generate_orders(day_number: int, upgrades: Collection[str], rng: Random) -> list[PlannedOrder]:
+    """Günler ilerledikçe müşteri sayısı artar, sabır azalır."""
+    patience = 48 - 3 * day_number
+    if Upgrade.PATIENT_CUSTOMERS in upgrades:
+        patience *= 1.5
+    extras = [item for item in Ingredient if item not in SAUCES]
+
+    orders: list[PlannedOrder] = []
+    arrival = 2.0
+    for index in range(4 + day_number):
+        if index >= MAX_WAITING_CUSTOMERS:
+            arrival = max(arrival, orders[index - MAX_WAITING_CUSTOMERS].expires_after)
+        bucket = rng.choice(list(Bucket))
+        size = rng.randint(CAPACITY[bucket] - 1, CAPACITY[bucket])
+        ingredients = [rng.choice(SAUCES), *rng.sample(extras, size - 1)]
+        orders.append(PlannedOrder(bucket, ingredients, arrival, arrival + patience))
+        arrival += rng.uniform(6, 12)
+    return orders
+
+
+def bake_range_ms(upgrades: Collection[str]) -> tuple[int, int]:
+    """Waffle'ın ne çiğ ne yanık olduğu süre aralığı."""
+    return (2000, 5000) if Upgrade.FAST_MACHINE in upgrades else (4000, 7000)
+
+
+def check_waffle(baked_ms: int, upgrades: Collection[str]) -> None:
+    ready, burnt = bake_range_ms(upgrades)
+    if baked_ms < ready:
+        raise RuleError("WAFFLE_RAW", "Waffle henüz çiğ.")
+    if baked_ms > burnt:
+        raise RuleError("WAFFLE_BURNT", "Waffle yandı, yenisini pişirin.")
+
+
+def check_capacity(bucket: Bucket, ingredients: Sequence[str]) -> None:
+    if len(ingredients) > CAPACITY[bucket]:
+        raise RuleError(
+            "BUCKET_OVERFLOW",
+            f"{BUCKET_NAMES[bucket]} kova en fazla {CAPACITY[bucket]} malzeme alır.",
+        )
+
+
+def evaluate(
+    wanted_bucket: Bucket,
+    wanted: Sequence[str],
+    bucket: Bucket,
+    given: Sequence[str],
+    patience_left: float,
+) -> ServeResult:
+    """patience_left, müşterinin kalan sabrının 0 ile 1 arasındaki oranıdır."""
+    missing = (Counter(wanted) - Counter(given)).total()
+    extra = (Counter(given) - Counter(wanted)).total()
+    mistakes = max(missing, extra) + (bucket != wanted_bucket)
+    if mistakes * 2 > len(wanted):
+        return ServeResult(False, mistakes, 0, 0)
+
+    payment = BUCKET_PRICES[wanted_bucket]
+    tip_share = max(0, 2 - mistakes) / 2
+    return ServeResult(
+        True, mistakes, payment, round(payment * MAX_TIP_RATE * patience_left * tip_share)
+    )
