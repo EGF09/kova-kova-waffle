@@ -1,16 +1,40 @@
 # Ürün Gereksinim Dokümanı (PRD)
 
 ## Problem
-Çözdüğünüz problemi net bir şekilde tanımlayın.
+
+Bir müşteri sabrını kaybetmek üzereyken diğerinin waffle'ı yanmak üzere olabilir. Oyuncu hangi siparişe önce yetişeceğine, elindeki malzemeleri nasıl kullanacağına ve kazancını ne zaman harcayacağına karar verir. Amaç, beş oyun gününde doğru siparişleri zamanında servis ederek mümkün olan en yüksek toplam kazanca ulaşmaktır.
 
 ## Hedef Kitle
-Bu ürünü kimler kullanacak?
+
+Kurulum yapmadan tarayıcıda oynamak isteyen, kısa turları ve zaman yönetimi oyunlarını seven oyuncular. İlk kez oynayan biri, sipariş kartlarına ve göstergelere bakarak ne hazırlayacağını ve ne kadar süresi kaldığını anlayabilmelidir.
 
 ## Kullanıcı Hikayeleri
-- Bir [rol] olarak, [özellik] yapmak istiyorum; böylece [fayda] elde ederim.
+
+- Oyuncu olarak gün başlamadan paramı ve stoklarımı görmek istiyorum. Böylece bütçeme göre eksik malzemeleri alabilirim.
+- Oyuncu olarak her müşterinin siparişini ve kalan sabrını aynı anda görmek istiyorum. Böylece önce kime servis yapacağıma karar verebilirim.
+- Oyuncu olarak waffle'ın pişme durumunu ve kovada kalan yeri görmek istiyorum. Böylece waffle'ı yakmadan ve kapasiteyi aşmadan siparişi hazırlayabilirim.
+- Oyuncu olarak servis başarısız olduğunda nedenini öğrenmek istiyorum. Böylece müşteri hâlâ bekliyorsa hatamı düzeltebilirim.
+- Oyuncu olarak gün sonunda kazancımı ve kaçırdığım müşteri sayısını görmek istiyorum. Böylece ertesi gün için hangi geliştirmeyi alacağıma karar verebilirim.
+- Oyuncu olarak beşinci günün sonunda takma adımı ve toplam kazancımı sıralamada görmek istiyorum. Böylece sonucumu diğer oyunlarla karşılaştırabilirim.
 
 ## MVP Kapsamı
-4–5 haftada canlıya alınacak temel özellikler listesi.
+
+İlk sürüm, tarayıcıda tıklayarak oynanan tek kişilik bir 2D kafe oyunudur.
+
+1. **Giriş ve hazırlık.** Oyuncu takma adla yeni bir oyun başlatır. Her gün başlamadan önce bütçesiyle malzeme ve geliştirme alabilir. Sunucu hazır olana kadar “Kafe açılıyor…” ekranı görünür ve oyun süresi işlemez.
+2. **Siparişler.** Aynı anda en fazla üç müşteri bekler. Her kartta istenen kova boyu, malzemeler ve sabır çubuğu görünür. Sabrı tükenen müşteriye servis yapılamaz.
+3. **Pişirme ve doldurma.** Gösterge çiğ, tam pişmiş ve yanık durumlarını gösterir. Oyuncu küçük, orta veya büyük kovaya sırasıyla en fazla 3, 5 veya 7 malzeme ekleyebilir.
+4. **Servis.** Çiğ veya yanık waffle, kapasite aşımı ve yetersiz stok durumunda oyun nedeni gösterir. Sipariş, süre kaldığı sürece düzeltilebilir. Eksik veya yanlış malzeme bahşişi düşürür. Siparişten çok farklı bir kovayı müşteri reddeder. Bu durumda malzemeler harcanır, oyuncu para kazanmaz ve sipariş kapanır.
+5. **Gün sonu.** Süre dolduğunda veya açık sipariş kalmadığında gün biter. Özet ekranı kazancı, mutlu müşteri sayısını ve kaçan müşteri sayısını gösterir.
+6. **Sıralama.** Beş günü tamamlayan oyunlar toplam kazanca göre sıralanır. Alışveriş için harcanan para eldeki bakiyeyi azaltır. Sıralamada sunucunun hesapladığı toplam kazanç kullanılır.
+
+| Seçenek | İlk sürümde bulunacaklar |
+| :--- | :--- |
+| 3 sos | Sütlü, beyaz ve bitter çikolata |
+| 4 meyve | Çilek, muz, kivi ve yaban mersini |
+| 3 süsleme | Antep fıstığı, fındık ve renkli şeker |
+| 3 geliştirme | Daha hızlı pişiren makine, aynı anda iki waffle pişirmek için ikinci makine ve müşterilerin bekleme süresini uzatan sabırlı müşteri geliştirmesi |
 
 ## Kapsam Dışı
-Bu sürümde bilinçli olarak yapılmayacak özellikler.
+
+İlk sürümde 3D grafikler, çok oyunculu mod, kafe dekorasyonu ve ayrı bir mobil uygulama yer almayacaktır.
