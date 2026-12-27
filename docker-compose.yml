@@ -1,0 +1,30 @@
+# Yalnızca yerel geliştirme içindir. Veritabanı şifresizdir ve dışarıya kapalıdır (127.0.0.1).
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: waffle
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: waffle
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U waffle -d waffle"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://waffle@db:5432/waffle
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

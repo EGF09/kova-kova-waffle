@@ -1,50 +1,38 @@
 {
-  "project_name": "Proje Adı - Kısa Açıklama",
-  "live_url": "https://projeniz.onrender.com",
-  "health_endpoint": "https://projeniz.onrender.com/health",
-  "repo_url": "https://github.com/ekip-adi/proje-adi",
-  "ci_run_url": "https://github.com/ekip-adi/proje-adi/actions/runs/123456789",
-  "demo_video_url": "https://youtu.be/ornek-link",
+  "project_name": "Kova Kova Waffle - Kova Waffle Siparişi Yetiştirme Oyunu",
+  "live_url": "",
+  "health_endpoint": "",
+  "repo_url": "https://github.com/EGF09/kova-kova-waffle",
+  "ci_run_url": "",
+  "demo_video_url": "",
   "demo_timestamps": {
-    "live_product_walkthrough": "00:15",
-    "core_logic_and_error_case": "01:40",
-    "ci_cd_and_ai_workflow": "03:10"
+    "live_product_walkthrough": "",
+    "core_logic_and_error_case": "",
+    "ci_cd_and_ai_workflow": ""
   },
   "tech_stack": [
+    "Python",
     "FastAPI",
-    "React",
     "PostgreSQL",
+    "HTML/JavaScript",
     "Docker",
     "GitHub Actions"
   ],
   "ai_tools_used": [
-    "Cursor",
-    "GitHub Copilot"
+    "Claude Code"
   ],
   "team_members": [
     {
-      "name": "Ad Soyad 1",
-      "student_id": "202XXXX",
-      "github_username": "user1",
-      "role": "Backend & DB"
+      "name": "Ege Efe Korkmaz",
+      "student_id": "",
+      "github_username": "EGF09",
+      "role": "Backend & DevOps"
     },
     {
-      "name": "Ad Soyad 2",
-      "student_id": "202XXXX",
-      "github_username": "user2",
-      "role": "Frontend"
-    },
-    {
-      "name": "Ad Soyad 3",
-      "student_id": "202XXXX",
-      "github_username": "user3",
-      "role": "DevOps & QA"
-    },
-    {
-      "name": "Ad Soyad 4",
-      "student_id": "202XXXX",
-      "github_username": "user4",
-      "role": "PRD & Fullstack"
+      "name": "Tuba Doğan",
+      "student_id": "",
+      "github_username": "tubadogan00",
+      "role": "Oyun Kuralları & Frontend"
     }
   ]
 }
