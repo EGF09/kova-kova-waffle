@@ -6,8 +6,11 @@ Kova waffle siparişlerini yetiştirmeye çalıştığınız, tarayıcıda oynan
 Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsamı [Ürün Gereksinim Dokümanı](docs/01_PRD.md) içinde açıklanır.
 
 ## Canlı Erişim
-- **Canlı Uygulama:** ilk yayından sonra eklenecek
-- **Health Check:** ilk yayından sonra eklenecek
+- **Canlı Uygulama:** https://kova-kova-waffle.onrender.com
+- **Health Check:** https://kova-kova-waffle.onrender.com/health
+- **API denemesi:** https://kova-kova-waffle.onrender.com/docs
+
+Ücretsiz sunucu 15 dakika kullanılmazsa uyur, ilk açılış yaklaşık 1 dakika sürebilir. Ücretsiz veritabanının süresi 26 Ocak 2027'de dolar.
 
 ## Kurulum ve Çalıştırma
 Docker kurulu olmalıdır.

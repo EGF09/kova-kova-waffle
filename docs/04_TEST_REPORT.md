@@ -30,6 +30,8 @@ Son yerel çalıştırma: 27 Aralık 2026
 | `tests/test_game.py` | 28 | 28 | 0 |
 | **Toplam** | **67** | **67** | **0** |
 
+Canlı deneme: 27 Aralık 2026'da canlı adreste gerçek saatle bir oyun günü oynandı, 2. gün başlatıldı ve 14 kural ihlali ile hata durumu denendi. Hepsi beklenen sonucu verdi. İlk denemede siparişler geç kalmış göründü, nedeni denemeyi yapan bilgisayarın saatinin 56 saniye geri olmasıydı. Bu yüzden ekranın sunucu saatini kullanması mimari belgesine eklendi.
+
 Güncel CI sonuçları: https://github.com/EGF09/kova-kova-waffle/actions
 
 ## Bilinen Kısıtlar

@@ -24,6 +24,10 @@ graph LR
 | Oyun kuralları | `src/game/` | Kapasite, pişme, sipariş uyumu, sabır, stok ve kazanç. Veritabanını ve saati bilmez, değerleri parametre olarak alır. |
 | Veritabanı erişimi | `src/db/` | Tablolar ve sorgular. |
 
+### Canlı yayın
+
+Uygulama ve veritabanı Render'da, Frankfurt bölgesinde çalışır. Ayarlar `render.yaml` dosyasındadır. `main` dalındaki değişiklik CI yeşilse kendiliğinden yayınlanır. Veritabanı internete kapalıdır, adresini uygulamaya Render ortam değişkeni olarak verir.
+
 ### Bir siparişin akışı
 
 ```mermaid
@@ -144,6 +148,8 @@ Gün, süresi dolunca veya açık sipariş kalmayınca biter. Bunun için ayrı 
 Kurala uygun ama çok hatalı kovayı müşteri almaz: yanıt `200` ve `accepted: false` olur, malzemeler harcanır, sipariş `rejected` olarak kapanır.
 
 Kabul edilen bir servisin yanıtı: `{"accepted": true, "mistakes": 0, "payment": 50, "tip": 12, "money": 162}`
+
+**Saat farkı:** Oyuncunun bilgisayar saati yanlış olabilir. Ekran, sabır ve geliş sürelerini `Date.now()` ile değil, `GET /api/state` yanıtındaki `server_time` ile hesaplar: önce `fark = server_time - Date.now()` bulunur, sonra her sürede `Date.now() + fark` kullanılır.
 
 Hata yanıtlarının biçimi ortaktır: `{"code": "BUCKET_OVERFLOW", "message": "Orta kova en fazla 5 malzeme alır."}`
 
