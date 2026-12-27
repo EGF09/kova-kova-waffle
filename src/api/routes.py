@@ -230,10 +230,15 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
         raise ApiError(404, "ORDER_NOT_FOUND", "Sipariş bulunamadı.")
     if order.status != "open":
         raise ApiError(409, "ORDER_CLOSED", "Bu sipariş daha önce kapandı.")
-    if now < order.arrives_at:
-        raise ApiError(409, "ORDER_NOT_ARRIVED", "Müşteri henüz gelmedi.")
-    if now >= order.expires_at:
-        raise ApiError(409, "ORDER_EXPIRED", "Müşterinin sabrı bitti.")
+    timing = rules.timing_error(
+        (now - order.arrives_at).total_seconds(),
+        (order.expires_at - order.arrives_at).total_seconds(),
+    )
+    if timing:
+        message = (
+            "Müşteri henüz gelmedi." if timing == "ORDER_NOT_ARRIVED" else "Müşterinin sabrı bitti."
+        )
+        raise ApiError(409, timing, message)
     if timedelta(milliseconds=body.baked_ms) > now - order.arrives_at:
         raise ApiError(422, "INVALID_BAKE_TIME", "Pişme süresi geçen süreden uzun olamaz.")
     rules.check_capacity(body.bucket_size, body.ingredients)
@@ -243,7 +248,7 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
         row.ingredient: row for row in db.scalars(select(Stock).filter_by(player_id=player.id))
     }
     used = Counter(body.ingredients)
-    if any(stock[item].quantity < count for item, count in used.items()):
+    if not rules.has_stock({item: row.quantity for item, row in stock.items()}, used):
         raise ApiError(409, "OUT_OF_STOCK", "Malzeme yetersiz.")
     for item, count in used.items():
         stock[item].quantity -= count

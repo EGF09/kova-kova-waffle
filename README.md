@@ -21,7 +21,9 @@ docker compose up --build
 - API'yi tarayıcıdan deneme: http://localhost:8000/docs
 
 ## Geliştirme
-Python 3.13 veya üstü gerekir. Testler gerçek bir PostgreSQL kullanır.
+Test ortamını aşağıdaki adımlarla hazırladıktan sonra yalnızca oyun kurallarını sınamak için test komutunda `pytest tests/test_game.py` kullanın. [Mimari belgesi](docs/02_ARCHITECTURE.md) pişirme sürelerini ve kazanç hesabını açıklar.
+
+Python 3.13 veya üstü gerekir. Entegrasyon testleri gerçek bir PostgreSQL kullanır.
 
 ```bash
 python -m venv .venv

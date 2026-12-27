@@ -1,7 +1,7 @@
 """Sipariş üretme, pişme, kapasite ve kazanç kuralları."""
 
 from collections import Counter
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from random import Random
 
@@ -81,6 +81,19 @@ def check_capacity(bucket: Bucket, ingredients: Sequence[str]) -> None:
             "BUCKET_OVERFLOW",
             f"{BUCKET_NAMES[bucket]} kova en fazla {CAPACITY[bucket]} malzeme alır.",
         )
+
+
+def timing_error(elapsed: float, patience: float) -> str | None:
+    """Gelişten beri geçen süre ve toplam sabır saniye cinsindendir."""
+    if elapsed < 0:
+        return "ORDER_NOT_ARRIVED"
+    if elapsed >= patience:
+        return "ORDER_EXPIRED"
+    return None
+
+
+def has_stock(stock: Mapping[str, int], used: Mapping[str, int]) -> bool:
+    return all(stock.get(item, 0) >= count for item, count in used.items())
 
 
 def evaluate(

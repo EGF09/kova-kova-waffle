@@ -161,6 +161,8 @@ Alan adı veya türü yanlış isteklere `422 INVALID_REQUEST`, veritabanına ul
 
 ### Oyun sayıları (ilk sürüm)
 
+Servis sırasında API, müşterinin gelişinden beri geçen süreyi ve toplam sabrı saniye olarak `timing_error` fonksiyonuna iletir. Sabır süresine ulaşıldığında servis kapanır. `has_stock` aynı malzemenin tüm kullanımlarını karşılayacak stok arar. Stok kaydını yalnızca API değiştirir.
+
 Sayılar `src/game/` içindedir, zorluk ayarında değişebilir.
 
 | Konu | Değer |
