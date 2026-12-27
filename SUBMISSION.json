@@ -1,7 +1,7 @@
 {
   "project_name": "Kova Kova Waffle - Kova Waffle Siparişi Yetiştirme Oyunu",
-  "live_url": "",
-  "health_endpoint": "",
+  "live_url": "https://kova-kova-waffle.onrender.com",
+  "health_endpoint": "https://kova-kova-waffle.onrender.com/health",
   "repo_url": "https://github.com/EGF09/kova-kova-waffle",
   "ci_run_url": "",
   "demo_video_url": "",
