@@ -6,13 +6,62 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   lint-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: waffle
+          POSTGRES_PASSWORD: waffle
+          POSTGRES_DB: waffle
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U waffle -d waffle"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://waffle:waffle@localhost:5432/waffle
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Test
+        run: pytest -v
+
+  docker:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run Linter & Tests
-        run: |
-          echo "Buraya kendi projenizin lint ve test komutlarını ekleyin (örn. pytest, npm test)"
+      - name: Start with Docker Compose
+        run: docker compose up --build --wait --wait-timeout 90
+
+      - name: Check health endpoint
+        run: curl --fail --silent --show-error http://localhost:8000/health
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
