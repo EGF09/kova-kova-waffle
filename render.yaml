@@ -1,0 +1,22 @@
+# Render'daki canlı yayının ayarları. Şifre içermez, veritabanı adresini Render bağlar.
+databases:
+  - name: kova-kova-waffle-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    ipAllowList: [] # Veritabanına internetten erişilemez.
+
+services:
+  - type: web
+    name: kova-kova-waffle
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass # Yalnızca CI yeşilse yayınlar.
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kova-kova-waffle-db
+          property: connectionString
