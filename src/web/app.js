@@ -1,0 +1,409 @@
+// Oyunun akışı: açılış, giriş, alışveriş, gün sonu ve sıralama. Açık günü cafe.js gösterir.
+
+import { openCafe } from "./cafe.js";
+import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, token } from "./common.js";
+
+const GROUPS = [
+  ["Soslar", ["milk_chocolate", "white_chocolate", "dark_chocolate"]],
+  ["Meyveler", ["strawberry", "banana", "kiwi", "blueberry"]],
+  ["Süslemeler", ["pistachio", "hazelnut", "sprinkles"]],
+];
+const UPGRADES = {
+  fast_machine: ["Hızlı makine", "Waffle 4 yerine 2 saniyede pişer."],
+  second_machine: ["İkinci makine", "Aynı anda iki waffle pişirirsin."],
+  patient_customers: ["Sabırlı müşteriler", "Müşteriler yarı süre daha uzun bekler."],
+};
+const MAX_PURCHASE = 99;
+
+const screen = document.querySelector("#screen");
+const notice = document.querySelector("#notice");
+const till = document.querySelector("#till");
+let catalog;
+let closeScreen = () => {};
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const coins = (amount) => `${amount} ₺`;
+
+function showError(error) {
+  if (error?.status === 401) {
+    token.clear();
+    showLogin();
+  }
+  notice.textContent = error?.status === 401 ? "Eski oyunun bulunamadı. Yeni bir oyuna başlayabilirsin." : (error?.message ?? "");
+  notice.hidden = !error;
+}
+
+function show(name, ...content) {
+  closeScreen();
+  closeScreen = () => {};
+  showError(null);
+  screen.className = name;
+  screen.replaceChildren(...content);
+  window.scrollTo(0, 0);
+  screen.focus({ preventScroll: true });
+}
+
+function showTill(state, money = state?.money) {
+  till.hidden = !state;
+  if (!state) return;
+  till.replaceChildren(
+    h("div", {}, h("dt", {}, "Kasa"), h("dd", { class: "price" }, coins(money))),
+  );
+}
+
+/** İstek sürerken düğmeyi kapatır, hatayı ekranda gösterir. */
+async function busy(button, action) {
+  button.disabled = true;
+  showError(null);
+  try {
+    await action();
+  } catch (error) {
+    showError(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function route(state) {
+  const { day } = state;
+  if (day && !day.is_over) showCafe(state);
+  else if (day) showDayEnd(state);
+  else showShop(state);
+}
+
+// --- Giriş ---
+
+function leaderboard(rows, mine) {
+  if (!rows.length) {
+    return h("p", { class: "empty" }, "Henüz 5 günü bitiren yok. İlk sıra boş duruyor.");
+  }
+  return h(
+    "ol",
+    { class: "ranking" },
+    rows.map((row) =>
+      h(
+        "li",
+        { class: row === mine ? "mine" : "" },
+        h("span", { class: "rank" }, `${row.rank}.`),
+        h("span", { class: "name" }, row.nickname),
+        h("span", {}, coins(row.total_earned)),
+      ),
+    ),
+  );
+}
+
+async function showLogin() {
+  showTill(null);
+  const input = h("input", {
+    id: "nickname",
+    name: "nickname",
+    required: true,
+    minlength: "2",
+    maxlength: "20",
+    autocomplete: "nickname",
+  });
+  const button = h("button", { class: "primary" }, "Büfeyi aç");
+  const form = h(
+    "form",
+    {
+      onsubmit: (event) => {
+        event.preventDefault();
+        busy(button, async () => {
+          const nickname = input.value.trim();
+          if (nickname.length < 2) throw new Error("Takma adın en az 2 harf olmalı.");
+          const created = await api("/players", { nickname });
+          token.set(created.token);
+          showShop(created.state);
+        });
+      },
+    },
+    h("label", { for: "nickname" }, "Takma adın"),
+    h("div", { class: "field-row" }, input, button),
+  );
+  const ranking = h("section", { class: "board" }, h("h2", {}, "En çok kazananlar"));
+  show(
+    "login",
+    h(
+      "section",
+      {},
+      h("h1", {}, "Waffle yanmadan, müşteri kaçmadan yetiş."),
+      h("p", {}, `Beş gün boyunca büfe senin. ${coins(100)} ile başlıyorsun, en çok kazanan listenin başına geçer.`),
+      form,
+    ),
+    ranking,
+  );
+  try {
+    ranking.append(leaderboard(await api("/leaderboard")));
+  } catch (error) {
+    ranking.append(h("p", { class: "empty" }, error.message));
+  }
+}
+
+// --- Alışveriş ve geliştirmeler ---
+
+function showShop(state) {
+  const dayNumber = (state.day?.day_number ?? 0) + 1;
+  const cart = Object.fromEntries(Object.keys(INGREDIENTS).map((code) => [code, 0]));
+  const prices = catalog.ingredient_prices;
+  const cartTotal = () => Object.entries(cart).reduce((sum, [code, count]) => sum + prices[code] * count, 0);
+  const left = () => state.money - cartTotal();
+  const updates = [];
+
+  function refresh() {
+    showTill(state);
+    for (const update of updates) update();
+  }
+
+  function change(code, amount) {
+    cart[code] += amount;
+    refresh();
+  }
+
+  function ingredientRow(code) {
+    const name = INGREDIENTS[code];
+    const owned = h("span", { class: "owned" });
+    const count = h("output", { "aria-label": `Sepetteki ${name}` });
+    const less = h("button", { type: "button", "aria-label": `${name}: bir azalt`, onclick: () => change(code, -1) }, "−");
+    const more = h("button", { type: "button", "aria-label": `${name}: bir artır`, onclick: () => change(code, 1) }, "+");
+    updates.push(() => {
+      owned.textContent = `${coins(prices[code])}, elde ${state.stock[code]}`;
+      count.textContent = cart[code];
+      less.disabled = cart[code] === 0;
+      more.disabled = left() < prices[code] || cart[code] >= MAX_PURCHASE;
+    });
+    return h(
+      "li",
+      {},
+      ingredientIcon(code),
+      h("span", { class: "name" }, name, owned),
+      h("span", { class: "stepper" }, less, count, more),
+    );
+  }
+
+  function upgradeRow([code, [name, effect]]) {
+    const price = catalog.upgrade_prices[code];
+    const button = h("button", {
+      type: "button",
+      "aria-label": `${name} al, ${coins(price)}`,
+      onclick: () =>
+        busy(button, async () => {
+          state = await api("/upgrades", { upgrade: code });
+        }).then(refresh),
+    });
+    updates.push(() => {
+      const owned = state.upgrades.includes(code);
+      button.textContent = owned ? "Alındı" : `${coins(price)}`;
+      button.disabled = owned || left() < price;
+    });
+    return h("li", {}, h("span", { class: "name" }, name, h("span", { class: "effect" }, effect)), button);
+  }
+
+  async function buyCart() {
+    // API her istekte tek malzeme alır. Yarıda hata olursa alınanlar sepetten çıkmış olur.
+    for (const [code, quantity] of Object.entries(cart)) {
+      if (quantity === 0) continue;
+      state = await api("/stock/purchases", { ingredient: code, quantity });
+      cart[code] = 0;
+    }
+  }
+
+  const oneOfEach = h(
+    "button",
+    {
+      type: "button",
+      class: "quiet",
+      onclick: () => {
+        for (const code of Object.keys(cart)) cart[code] += 1;
+        refresh();
+      },
+    },
+    "Hepsinden birer tane ekle",
+  );
+  const summary = h("p", { class: "cart", "aria-live": "polite" });
+  const buy = h("button", { type: "button", onclick: () => busy(buy, buyCart).then(refresh) }, "Yalnızca al");
+  const start = h("button", {
+    type: "button",
+    class: "primary",
+    onclick: () =>
+      busy(start, async () => {
+        buy.disabled = true;
+        await buyCart();
+        showCafe(await api("/days", {}));
+      }).then(() => start.isConnected && refresh()),
+  });
+  updates.push(() => {
+    const total = cartTotal();
+    const setPrice = Object.values(prices).reduce((sum, price) => sum + price, 0);
+    oneOfEach.disabled = left() < setPrice || Object.values(cart).some((count) => count >= MAX_PURCHASE);
+    summary.textContent = total ? `Sepet ${coins(total)}, kasada ${coins(left())} kalır` : "Sepet boş";
+    buy.disabled = total === 0;
+    start.textContent = total ? `Al ve ${dayNumber}. günü aç` : `${dayNumber}. günü aç`;
+  });
+
+  show(
+    "shop",
+    h(
+      "header",
+      {},
+      h("h1", {}, `${dayNumber}. güne hazırlan`),
+      h("p", {}, "Büfe açıkken alışveriş yapılamaz, eksiklerini şimdi tamamla."),
+    ),
+    h(
+      "section",
+      { class: "counter", "aria-label": "Malzemeler" },
+      GROUPS.map(([title, codes]) => h("div", {}, h("h2", {}, title), h("ul", {}, codes.map(ingredientRow)))),
+      oneOfEach,
+    ),
+    h("section", { class: "upgrades" }, h("h2", {}, "Büfeyi geliştir"), h("ul", {}, Object.entries(UPGRADES).map(upgradeRow))),
+    h("div", { class: "checkout" }, summary, buy, start),
+  );
+  refresh();
+}
+
+// --- Açık gün ---
+
+function showCafe(state) {
+  show("cafe");
+  showTill(state);
+  closeScreen = openCafe(screen, {
+    state,
+    catalog,
+    onChange: (money) => showTill(state, money),
+    onError: showError,
+    onDayOver: finishDay,
+  });
+}
+
+async function finishDay() {
+  try {
+    let state = await api("/state");
+    while (!state.day.is_over) {
+      await wait(500);
+      state = await api("/state");
+    }
+    showDayEnd(state);
+  } catch (error) {
+    showError(error);
+    if (error.status !== 401) {
+      const retry = h("button", { type: "button", class: "primary", onclick: () => busy(retry, finishDay) }, "Tekrar dene");
+      screen.replaceChildren(retry);
+    }
+  }
+}
+
+// --- Gün sonu ---
+
+const RESULTS = { served: "Memnun", rejected: "Kovayı almadı", open: "Kaçtı" };
+
+function receipt(day) {
+  const total = (key) => day.orders.reduce((sum, order) => sum + order[key], 0);
+  const count = (status) => day.orders.filter((order) => order.status === status).length;
+  const line = (label, value, className = "") => h("div", { class: className }, h("dt", {}, label), h("dd", {}, value));
+  return h(
+    "section",
+    { class: "receipt", "aria-label": "Gün sonu fişi" },
+    h("h2", {}, `${day.day_number}. gün fişi`),
+    h(
+      "ol",
+      {},
+      day.orders.map((order) =>
+        h(
+          "li",
+          { class: order.status },
+          h("span", {}, BUCKETS[order.bucket_size]),
+          h("span", {}, RESULTS[order.status]),
+          h("span", {}, order.status === "served" ? coins(order.payment + order.tip) : "—"),
+        ),
+      ),
+    ),
+    h(
+      "dl",
+      {},
+      line("Memnun müşteri", count("served")),
+      line("Kovayı almayan", count("rejected")),
+      line("Kaçan müşteri", count("open")),
+      line("Bahşiş", coins(total("tip"))),
+      line("Günün kazancı", coins(total("payment") + total("tip")), "total"),
+    ),
+  );
+}
+
+async function showDayEnd(state) {
+  showTill(state);
+  if (!state.game_finished) {
+    const next = h(
+      "button",
+      { type: "button", class: "primary", onclick: () => showShop(state) },
+      `${state.day.day_number + 1}. güne hazırlan`,
+    );
+    show(
+      "day-end",
+      receipt(state.day),
+      h(
+        "section",
+        { class: "after" },
+        h("h1", {}, "Kepenk indi."),
+        h("p", {}, `Şimdiye kadar ${coins(state.total_earned)} kazandın. Geriye ${catalog.last_day - state.day.day_number} gün kaldı.`),
+        next,
+      ),
+    );
+    return;
+  }
+
+  const board = h("section", { class: "board" }, h("h2", {}, "En çok kazananlar"));
+  const again = h(
+    "button",
+    {
+      type: "button",
+      class: "primary",
+      onclick: () => {
+        token.clear();
+        showLogin();
+      },
+    },
+    "Yeni oyuna başla",
+  );
+  const place = h("p", {}, "Beş günün tamamlandı.");
+  show(
+    "day-end",
+    receipt(state.day),
+    h("section", { class: "after" }, h("h1", {}, `Toplam ${coins(state.total_earned)} kazandın.`), place, again, board),
+  );
+  try {
+    const rows = await api("/leaderboard");
+    const mine = rows.find((row) => row.nickname === state.nickname && row.total_earned === state.total_earned);
+    place.textContent = mine ? `Beş günün sonunda ${mine.rank}. sıradasın.` : "Beş günün tamamlandı. Bu kez ilk 20'ye giremedin.";
+    board.append(leaderboard(rows, mine));
+  } catch (error) {
+    board.append(h("p", { class: "empty" }, error.message));
+  }
+}
+
+// --- Açılış ---
+
+/** Ücretsiz sunucu uykudan uyanana kadar bekler. */
+async function waitForServer() {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      if ((await fetch("/health")).ok) return;
+    } catch {
+      // Sunucu uyanırken bağlantı kesilebilir, aşağıda yeniden denenir.
+    }
+    if (attempt === 2) screen.append(h("p", {}, "Sunucu uyanıyor, bir dakika kadar sürebilir."));
+    await wait(2500);
+  }
+}
+
+async function open() {
+  await waitForServer();
+  catalog = await api("/catalog");
+  if (token.get()) route(await api("/state"));
+  else showLogin();
+}
+
+open().catch((error) => {
+  showError(error);
+  if (error.status !== 401) {
+    screen.replaceChildren(h("button", { type: "button", class: "primary", onclick: () => location.reload() }, "Tekrar dene"));
+  }
+});

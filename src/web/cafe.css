@@ -1,0 +1,27 @@
+/* Ana oyun ekranının stilleri (issue #8). Renkler style.css içindeki değişkenlerden gelir. */
+.cafe-orders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-3);
+}
+.cafe-orders > li {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 2px solid var(--text);
+  border-radius: var(--radius);
+}
+.cafe-orders li li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cafe-orders progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.cafe-waiting {
+  padding: var(--space-5) 0;
+}

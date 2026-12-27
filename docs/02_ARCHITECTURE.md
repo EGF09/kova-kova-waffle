@@ -19,7 +19,7 @@ graph LR
 
 | Bölüm | Klasör | Görevi |
 | :--- | :--- | :--- |
-| Oyun ekranı | `src/web/` | Animasyon, pişirme göstergesi, kova doldurma. Para veya skor hesaplamaz. |
+| Oyun ekranı | `src/web/` | `app.js`: giriş, alışveriş, geliştirme, gün sonu ve sıralama. `cafe.js`: açık günün ekranı. `common.js`: API istekleri, sunucu saati, malzeme adları ve çizimleri. Sepet toplamı gibi bilgileri gösterir, para ve skorda sunucunun sonucu geçerlidir. |
 | API | `src/main.py`, `src/api/` | İstekleri doğrular, zamanı tutar, sonucu kaydeder. |
 | Oyun kuralları | `src/game/` | Kapasite, pişme, sipariş uyumu, sabır, stok ve kazanç. Veritabanını ve saati bilmez, değerleri parametre olarak alır. |
 | Veritabanı erişimi | `src/db/` | Tablolar ve sorgular. |
