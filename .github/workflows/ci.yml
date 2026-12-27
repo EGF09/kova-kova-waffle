@@ -17,7 +17,7 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_USER: waffle
-          POSTGRES_PASSWORD: waffle
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: waffle
         ports:
           - 5432:5432
@@ -27,7 +27,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://waffle:waffle@localhost:5432/waffle
+      DATABASE_URL: postgresql://waffle@localhost:5432/waffle
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,7 +40,7 @@ jobs:
           cache-dependency-path: requirements*.txt
 
       - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+        run: pip install --only-binary :all: --require-hashes -r requirements-dev.txt
 
       - name: Lint
         run: |

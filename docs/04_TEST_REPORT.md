@@ -14,7 +14,7 @@ Oyun kuralları ve oyun API'si eklendikçe testleri de aynı PR içinde yazılac
 docker compose up -d --wait db
 ruff check .
 ruff format --check .
-DATABASE_URL=postgresql://waffle:waffle@localhost:5433/waffle pytest -v
+DATABASE_URL=postgresql://waffle@localhost:5433/waffle pytest -v
 ```
 
 ## Test Sonuçları

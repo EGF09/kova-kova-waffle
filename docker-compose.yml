@@ -1,10 +1,10 @@
-# Yerel geliştirme içindir. Buradaki şifre yalnızca yerel veritabanına aittir.
+# Yalnızca yerel geliştirme içindir. Veritabanı şifresizdir ve dışarıya kapalıdır (127.0.0.1).
 services:
   db:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: waffle
-      POSTGRES_PASSWORD: waffle
+      POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_DB: waffle
     ports:
       - "127.0.0.1:5433:5432"
@@ -19,7 +19,7 @@ services:
   app:
     build: .
     environment:
-      DATABASE_URL: postgresql://waffle:waffle@db:5432/waffle
+      DATABASE_URL: postgresql://waffle@db:5432/waffle
     ports:
       - "8000:8000"
     depends_on:

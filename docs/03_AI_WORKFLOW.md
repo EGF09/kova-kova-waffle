@@ -27,3 +27,9 @@ Bu günlük geliştirme sürerken güncellenir.
 - **Nasıl fark edildi:** Ege panoya bakınca işlerin kendi bitiş günlerinin kaybolduğunu gördü.
 - **Nasıl düzeltildi:** Ege isteği örnekle açıkladı ("27 Aralık'ta bitecekler"). Kartlara 27, 28 veya 29 Aralık olarak kendi tarihleri verildi.
 - **Çıkarılan ders:** Birden fazla anlama gelebilen toplu değişikliklerde önce tek örnek üzerinden anlaşmak gerekir.
+
+### Vaka 2: Koda yazılan veritabanı şifresi (27 Aralık)
+- **Ne oldu:** YZ, yerel geliştirme veritabanının şifresini `docker-compose.yml` ve `ci.yml` içine açık yazdı. Paketleri de alt bağımlılıklarını kilitlemeden kurdu. `AGENTS.md` gizli bilgilerin koda gömülmemesini istiyordu.
+- **Nasıl fark edildi:** Lint ve 7 test geçti, ama PR'daki SonarCloud taraması 2'si yüksek önemde 6 güvenlik uyarısı verdi.
+- **Nasıl düzeltildi:** Yerel veritabanı şifresiz ve yalnızca bilgisayarın kendisinden erişilebilir hale getirildi, paketler özetleriyle (hash) kilitlendi. Gerçek bir şifre sızmadı.
+- **Çıkarılan ders:** Testlerin geçmesi kodun güvenli olduğunu göstermez, tarama sonucu da okunmalıdır.

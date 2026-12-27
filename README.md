@@ -32,5 +32,8 @@ docker compose up -d --wait db
 | :--- | :--- |
 | Uygulamayı çalıştırma | `uvicorn src.main:app --reload --env-file .env` |
 | Lint | `ruff check .` ve `ruff format --check .` |
-| Test (Bash) | `DATABASE_URL=postgresql://waffle:waffle@localhost:5433/waffle pytest` |
-| Test (PowerShell) | `$env:DATABASE_URL="postgresql://waffle:waffle@localhost:5433/waffle"; pytest` |
+| Test (Bash) | `DATABASE_URL=postgresql://waffle@localhost:5433/waffle pytest` |
+| Test (PowerShell) | `$env:DATABASE_URL="postgresql://waffle@localhost:5433/waffle"; pytest` |
+| Paket sürümlerini kilitleme | `uv pip compile --universal --python-version 3.13 --generate-hashes requirements.in -o requirements.txt` |
+
+Paketler `requirements.in` ve `requirements-dev.in` dosyalarına yazılır, `.txt` dosyaları bu komutla üretilir ve elle değiştirilmez. Paket değişince komut iki dosya için de çalıştırılır.
