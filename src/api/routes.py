@@ -208,6 +208,7 @@ def start_day(player: LockedPlayer, db: Db, now: Now) -> StateOut:
     db.add_all(
         Order(
             game_day_id=day.id,
+            customer_type=order.customer_type,
             bucket_size=order.bucket_size,
             ingredients=order.ingredients,
             arrives_at=now + timedelta(seconds=order.arrives_after),
@@ -261,6 +262,7 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
         body.bucket_size,
         body.ingredients,
         patience_left,
+        catalog.Customer(order.customer_type),
     )
     order.status = "served" if result.accepted else "rejected"
     order.payment, order.tip, order.served_at = result.payment, result.tip, now

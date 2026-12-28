@@ -1,4 +1,4 @@
-import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, now } from "./common.js";
+import { api, BUCKETS, CUSTOMERS, h, ingredientIcon, INGREDIENTS, now } from "./common.js";
 import { restaurant } from "./restaurant.js";
 import { enableDrag } from "./drag.js";
 import { sound } from "./sounds.js";
@@ -43,6 +43,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     const patience = h("progress", { max: 1, "aria-label": "Kalan sabır" });
     const time = h("strong");
     const phase = h("small");
+    const kind = CUSTOMERS[order.customer_type];
     const card = button("", () => {
       if (pending || selected === ticket) return;
       selected = ticket;
@@ -51,13 +52,14 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       updateTarget();
       refresh();
     }, { class: "ticket", hidden: true });
-    card.append(
+    card.append(...[
       h("span", { class: "ticket-title" }, "#" + (index + 1) + " · " + BUCKETS[order.bucket_size], time),
+      kind && h("span", { class: "kind " + order.customer_type }, kind.name, h("span", { class: "hint" }, " · " + kind.hint)),
       patience,
       h("span", { class: "recipe" }, order.ingredients.map(code =>
         h("span", { title: INGREDIENTS[code], "aria-label": INGREDIENTS[code] }, ingredientIcon(code)))),
       phase,
-    );
+    ].filter(Boolean));
     queue.append(card);
     card.dataset.ticket = index;
     const ticket = {

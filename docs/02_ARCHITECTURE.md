@@ -34,7 +34,7 @@ Uygulama ve veritabanı Render'da, Frankfurt bölgesinde çalışır. Ayarlar `r
 
 Pişirme göstergesi ve sipariş kartı aynı `ovenDisplay` sonucunu kullanır. Böylece hızlı makine de dahil olmak üzere iki gösterge aynı anda durum değiştirir.
 
-`restaurant.js` açık siparişleri tezgâhta bekleyen müşteriler olarak gösterir. Müşteriye tıklamak aynı numaralı kartı seçer. Aşçı, oyuncunun işlemlerine göre yer değiştirir. Hareketler sipariş süresini veya sunucuya giden servis isteğini geciktirmez. Hareket azaltma tercihi açıksa karakterler doğrudan konumlarına geçer.
+`restaurant.js` açık siparişleri tezgâhta bekleyen müşteriler olarak gösterir. Müşteriye tıklamak aynı numaralı kartı seçer. Aşçı, oyuncunun işlemlerine göre yer değiştirir. Hareketler sipariş süresini veya sunucuya giden servis isteğini geciktirmez. Müşterinin ten, saç, kıyafet ve aksesuarı sipariş kimliğinden seçilir, bu yüzden sayfa yenilense de değişmez. Özel müşteriler kendi eşyalarıyla tanınır. Hareket azaltma tercihi açıksa karakterler doğrudan konumlarına geçer.
 
 Tarayıcı her makine için ayrı bir kova ve pişirme durumu tutar. Müşteri ayrıldığında yalnızca servis hedefi ve malzeme önerileri değişir. Pişme sınırları ve kova kapasiteleri `GET /api/catalog` yanıtından okunur.
 
@@ -89,6 +89,7 @@ erDiagram
     ORDERS {
         uuid id PK
         uuid game_day_id FK
+        string customer_type
         string bucket_size
         json ingredients
         datetime arrives_at
@@ -113,6 +114,7 @@ erDiagram
 - Bir `PLAYERS` kaydı, 5 günlük tek bir oyundur. Takma ad benzersiz değildir, aynı kişi yeniden oynayabilir.
 - `GAME_DAYS` içinde `(player_id, day_number)` benzersizdir, aynı gün iki kez başlatılamaz.
 - `ORDERS.status` değerleri: `open`, `served`, `rejected`. Süresi dolan sipariş ayrıca işaretlenmez, `expires_at` değerinden anlaşılır.
+- `ORDERS.customer_type` değerleri: `normal`, `hasty`, `gourmet`. Sütun sonradan eklendi. Uygulama ilk istekte `ADD COLUMN IF NOT EXISTS` ile eski tabloyu tamamlar, eski siparişler `normal` olur.
 - `STOCK.quantity` ve `PLAYERS.money` sıfırın altına düşemez, bunu veritabanı kısıtı da engeller.
 - Para tam sayı olarak tutulur.
 
@@ -171,6 +173,7 @@ Hata yanıtlarının biçimi ortaktır: `{"code": "BUCKET_OVERFLOW", "message": 
 | Sos | `milk_chocolate`, `white_chocolate`, `dark_chocolate` |
 | Meyve | `strawberry`, `banana`, `kiwi`, `blueberry` |
 | Süsleme | `pistachio`, `hazelnut`, `sprinkles` |
+| Müşteri | `normal`, `hasty` (aceleci), `gourmet` (gurme) |
 | Geliştirme | `fast_machine`, `second_machine`, `patient_customers` |
 
 Alan adı veya türü yanlış isteklere `422 INVALID_REQUEST`, veritabanına ulaşılamayan isteklere `503 DATABASE_UNAVAILABLE` döner.
@@ -188,9 +191,11 @@ Sayılar `src/game/` içindedir, zorluk ayarında değişebilir.
 | Pişme aralığı | 4-7 saniye, `fast_machine` ile 2-5 saniye |
 | Müşteri sayısı | 1. gün 5, her gün bir fazla. Aynı anda en fazla 3 müşteri bekler. |
 | Sabır | 1. gün 45 saniye, her gün 3 saniye az. `patient_customers` ile 1,5 katı. |
+| Aceleci | Sabır 0,7 katı, küçük kova, bahşiş 2 katı. 2, 3 ve 4. günde 2, 5. günde 3 müşteri. |
+| Gurme | Büyük kova, bitter çikolata ve Antep fıstığı hep var, bahşiş 2 katı ama tek hatada sıfır. 3. günde 1, 4 ve 5. günde 2 müşteri. |
 | Hata sayısı | Eksik ve fazla malzemeden büyük olanı, kova boyu yanlışsa bir fazlası |
 | Ret | Hata sayısı istenen malzemenin yarısını geçerse müşteri kovayı almaz |
-| Bahşiş | En fazla ücretin %30'u. Kalan sabırla azalır, bir hatada yarıya, iki hatada sıfıra iner. |
+| Bahşiş | Normal müşteride en fazla ücretin %30'u. Kalan sabırla azalır, bir hatada yarıya, iki hatada sıfıra iner. |
 
 `second_machine` yalnızca ekranda ikinci bir pişirme yeri açar, sunucu kurallarını değiştirmez.
 

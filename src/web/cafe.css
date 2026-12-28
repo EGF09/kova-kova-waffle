@@ -11,6 +11,10 @@
 }
 .ticket { text-align:left; position:relative; padding:.4rem .8rem }
 .ticket[aria-pressed=true], .sizes [aria-pressed=true] { background:#fff0ba; border-color:#a65612; box-shadow:0 0 0 2px #e69b19 }
+.ticket .kind { justify-self:start; display:inline-block; border-radius:8px; padding:.05rem .45rem; font-size:.75rem; font-weight:700; color:#fff }
+.ticket .kind.hasty { background:#a92835 }
+.ticket .kind.gourmet { background:#7b2f4b }
+@media(max-width:620px) { .ticket .hint { display:none } }
 .ticket small { color:var(--text-soft); display:block }
 .ticket progress { display:block; width:100%; height:10px; margin:.3rem 0; accent-color:#357442 }
 .recipe { display:flex; flex-wrap:wrap }

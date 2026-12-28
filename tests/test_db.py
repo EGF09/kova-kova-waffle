@@ -1,6 +1,11 @@
-import pytest
+from datetime import UTC, datetime
 
-from src.db import get_engine, normalize_url
+import pytest
+from sqlalchemy import inspect
+from sqlalchemy.orm import Session
+
+from src.db import create_tables, get_engine, normalize_url
+from src.db.models import GameDay, Order, Player
 
 
 @pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+psycopg"])
@@ -13,3 +18,32 @@ def test_missing_database_url_is_reported(monkeypatch):
 
     with pytest.raises(RuntimeError, match="DATABASE_URL"):
         get_engine.__wrapped__()
+
+
+def test_old_orders_table_gets_customer_type():
+    """Canlıdaki tablo bu sütun olmadan kurulmuştu, eski siparişler korunmalı."""
+    engine = get_engine()
+    create_tables(engine)
+    now = datetime(2026, 12, 28, tzinfo=UTC)
+    with Session(engine) as db:
+        player = Player(nickname="Eski", token_hash="eski-tablo", money=0, created_at=now)
+        db.add(player)
+        db.flush()
+        day = GameDay(player_id=player.id, day_number=1, started_at=now, ends_at=now)
+        db.add(day)
+        db.flush()
+        order = Order(
+            game_day_id=day.id, bucket_size="small", ingredients=[], arrives_at=now, expires_at=now
+        )
+        db.add(order)
+        db.commit()
+        order_id = order.id
+    with engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE orders DROP COLUMN customer_type")
+
+    create_tables(engine)
+    create_tables(engine)
+
+    assert "customer_type" in {column["name"] for column in inspect(engine).get_columns("orders")}
+    with Session(engine) as db:
+        assert db.get_one(Order, order_id).customer_type == "normal"

@@ -131,6 +131,7 @@ async function showLogin() {
       h("li", {}, "Her gün başlamadan önce stok al. İlk alışverişte her malzemeden birer tane ekleyebilirsin."),
       h("li", {}, "Bir müşteriye dokun. Makineyi çalıştır, gösterge yeşildeyken waffle’ı al."),
       h("li", {}, "Kova boyunu seç. Sarı malzemeleri kovaya sürükle veya üzerlerine dokun."),
+      h("li", {}, "Aceleci müşteri az bekler, gurme hata kabul etmez. İkisi de iyi bahşiş bırakır."),
       h("li", {}, "Müşteri ayrılsa bile hazırlığın kalır. Kovayı istediğin müşteriye sürükle veya seçili müşteriye servis et. Çöpe at yalnızca etkin tezgâhı temizler.")));
   show(
     "login",

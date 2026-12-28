@@ -197,6 +197,18 @@ def test_waffle_prepared_before_arrival(stocked):
     assert response.json()["accepted"]
 
 
+def test_special_customers_reach_screen_and_tip(stocked):
+    stocked.start_day()
+    stocked.finish_day()
+    orders = stocked.start_day()
+
+    assert sorted(order["customer_type"] for order in orders) == ["hasty"] * 2 + ["normal"] * 4
+    hasty = next(order for order in orders if order["customer_type"] == "hasty")
+    stocked.wait_for(hasty)
+    # 2. günde sabır 42 × 0,7 = 29,4 sn. 5 sn sonra kalan sabırla iki katı bahşiş.
+    assert stocked.serve(hasty).json()["tip"] == round(30 * 0.3 * 2 * (1 - 5 / 29.4))
+
+
 def test_other_players_order_is_not_found(stocked, client, clock):
     order = stocked.start_day()[0]
     stocked.wait_for(order)

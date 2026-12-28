@@ -39,10 +39,22 @@ def ping(engine: Engine) -> None:
         connection.execute(text("SELECT 1"))
 
 
+def create_tables(engine: Engine) -> None:
+    """Eksik tabloları kurar. create_all var olan tabloya sütun eklemez, onu ayrıca ekleriz."""
+    Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE orders ADD COLUMN IF NOT EXISTS "
+                "customer_type VARCHAR(10) NOT NULL DEFAULT 'normal'"
+            )
+        )
+
+
 @lru_cache
 def _session_factory() -> sessionmaker[Session]:
     engine = get_engine()
-    Base.metadata.create_all(engine)
+    create_tables(engine)
     return sessionmaker(engine)
 
 

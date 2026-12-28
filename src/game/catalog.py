@@ -28,6 +28,12 @@ class Upgrade(StrEnum):
     PATIENT_CUSTOMERS = "patient_customers"
 
 
+class Customer(StrEnum):
+    NORMAL = "normal"
+    HASTY = "hasty"
+    GOURMET = "gourmet"
+
+
 SAUCES = (Ingredient.MILK_CHOCOLATE, Ingredient.WHITE_CHOCOLATE, Ingredient.DARK_CHOCOLATE)
 
 CAPACITY = {Bucket.SMALL: 3, Bucket.MEDIUM: 5, Bucket.LARGE: 7}
@@ -51,6 +57,17 @@ UPGRADE_PRICES = {
     Upgrade.FAST_MACHINE: 150,
     Upgrade.SECOND_MACHINE: 200,
     Upgrade.PATIENT_CUSTOMERS: 120,
+}
+
+PATIENCE_FACTORS = {Customer.NORMAL: 1, Customer.HASTY: 0.7, Customer.GOURMET: 1}
+TIP_FACTORS = {Customer.NORMAL: 1, Customer.HASTY: 2, Customer.GOURMET: 2}
+
+# Her günün özel müşterileri. Kalan müşteriler normaldir.
+SPECIAL_CUSTOMERS = {
+    2: [Customer.HASTY] * 2,
+    3: [Customer.HASTY] * 2 + [Customer.GOURMET],
+    4: [Customer.HASTY] * 2 + [Customer.GOURMET] * 2,
+    5: [Customer.HASTY] * 3 + [Customer.GOURMET] * 2,
 }
 
 START_MONEY = 100

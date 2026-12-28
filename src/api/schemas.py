@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from src.game.catalog import Bucket, Ingredient, Upgrade
+from src.game.catalog import Bucket, Customer, Ingredient, Upgrade
 
 Nickname = Annotated[
     str,
@@ -39,6 +39,7 @@ class OrderOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+    customer_type: Customer
     bucket_size: Bucket
     ingredients: list[Ingredient]
     arrives_at: datetime

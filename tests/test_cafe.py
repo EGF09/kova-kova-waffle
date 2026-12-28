@@ -241,3 +241,23 @@ def test_touch_controls(cafe, clock):
     assert cafe.locator(".slice").count() == 1
     assert cafe.locator(".waffle-pieces").is_visible()
     assert cafe.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_special_customers_are_labelled(cafe, clock):
+    seen = set()
+    for day in range(1, 4):
+        if day == 1:
+            cafe.get_by_text("Hepsinden birer tane ekle").click()
+        cafe.locator(".checkout .primary").click()
+        cafe.locator(".cafe").wait_for()
+        for _ in range(60):
+            advance(cafe, clock, 5)
+            if cafe.locator(".receipt").count():
+                break
+            for name in ("Aceleci", "Gurme"):
+                if cafe.locator(".ticket:visible .kind").filter(has_text=name).count():
+                    assert cafe.get_by_role("button", name=f"({name})").count()
+                    seen.add((day, name))
+        cafe.locator(".receipt").wait_for()
+        cafe.locator(".after button").click()
+    assert seen == {(2, "Aceleci"), (3, "Aceleci"), (3, "Gurme")}

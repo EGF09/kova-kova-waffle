@@ -3,7 +3,7 @@ from random import Random
 import pytest
 
 from src.game import rules
-from src.game.catalog import CAPACITY, SAUCES, Bucket, Upgrade
+from src.game.catalog import CAPACITY, SAUCES, Bucket, Customer, Upgrade
 
 LAYERS = ("milk_chocolate", "banana", "hazelnut")
 
@@ -85,12 +85,58 @@ def test_tip_decreases_with_time():
 def test_generated_orders(day):
     orders = rules.generate_orders(day, [], Random(42))
     assert len(orders) == 4 + day
-    for index, order in enumerate(orders):
+    patience = 48 - 3 * day
+    for order in orders:
         assert len(order.ingredients) <= CAPACITY[order.bucket_size]
         assert len(set(order.ingredients).intersection(SAUCES)) == 1
-        assert order.expires_after - order.arrives_after == pytest.approx(48 - 3 * day)
-        if index >= 3:
-            assert order.arrives_after >= orders[index - 3].expires_after
+        factor = 0.7 if order.customer_type == Customer.HASTY else 1
+        assert order.expires_after - order.arrives_after == pytest.approx(patience * factor)
+
+
+@pytest.mark.parametrize("day", range(1, 6))
+@pytest.mark.parametrize("upgrades", [[], [Upgrade.PATIENT_CUSTOMERS]])
+def test_at_most_three_customers_wait(day, upgrades):
+    """Acelecinin erken ayrılması dördüncü müşteriye yer açmamalı."""
+    for seed in range(200):
+        orders = rules.generate_orders(day, upgrades, Random(seed))
+        for order in orders:
+            waiting = [
+                other
+                for other in orders
+                if other.arrives_after <= order.arrives_after < other.expires_after
+            ]
+            assert len(waiting) <= 3
+
+
+@pytest.mark.parametrize(
+    "day,hasty,gourmet", [(1, 0, 0), (2, 2, 0), (3, 2, 1), (4, 2, 2), (5, 3, 2)]
+)
+def test_special_customers_by_day(day, hasty, gourmet):
+    orders = rules.generate_orders(day, [], Random(7))
+    types = [order.customer_type for order in orders]
+    assert (types.count(Customer.HASTY), types.count(Customer.GOURMET)) == (hasty, gourmet)
+    for order in orders:
+        if order.customer_type == Customer.HASTY:
+            assert order.bucket_size == Bucket.SMALL
+        if order.customer_type == Customer.GOURMET:
+            assert order.bucket_size == Bucket.LARGE
+            assert {"dark_chocolate", "pistachio"} <= set(order.ingredients)
+            assert len(set(order.ingredients)) == len(order.ingredients)
+
+
+@pytest.mark.parametrize(
+    "customer,given,tip",
+    [
+        (Customer.NORMAL, LAYERS, 9),
+        (Customer.HASTY, LAYERS, 18),
+        (Customer.HASTY, LAYERS[:2], 9),
+        (Customer.GOURMET, LAYERS, 18),
+        (Customer.GOURMET, LAYERS[:2], 0),
+    ],
+)
+def test_tip_depends_on_customer(customer, given, tip):
+    result = rules.evaluate(Bucket.SMALL, LAYERS, Bucket.SMALL, given, 1, customer)
+    assert (result.accepted, result.payment, result.tip) == (True, 30, tip)
 
 
 def test_patient_customers():

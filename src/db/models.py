@@ -42,6 +42,7 @@ class Order(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     game_day_id: Mapped[UUID] = mapped_column(ForeignKey("game_days.id"), index=True)
+    customer_type: Mapped[str] = mapped_column(String(10), server_default="normal")
     bucket_size: Mapped[str] = mapped_column(String(10))
     ingredients: Mapped[list[str]] = mapped_column(JSON)
     arrives_at: Mapped[datetime]

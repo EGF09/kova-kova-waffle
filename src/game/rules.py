@@ -9,8 +9,12 @@ from src.game.catalog import (
     BUCKET_NAMES,
     BUCKET_PRICES,
     CAPACITY,
+    PATIENCE_FACTORS,
     SAUCES,
+    SPECIAL_CUSTOMERS,
+    TIP_FACTORS,
     Bucket,
+    Customer,
     Ingredient,
     Upgrade,
 )
@@ -28,6 +32,7 @@ class RuleError(Exception):
 
 @dataclass(frozen=True)
 class PlannedOrder:
+    customer_type: Customer
     bucket_size: Bucket
     ingredients: list[Ingredient]
     arrives_after: float  # gün başından itibaren saniye
@@ -42,22 +47,43 @@ class ServeResult:
     tip: int
 
 
+def _plan_customers(day_number: int, count: int, rng: Random) -> list[Customer]:
+    """Özel müşterileri günün rastgele sıralarına yerleştirir."""
+    customers = [Customer.NORMAL] * count
+    specials = SPECIAL_CUSTOMERS.get(day_number, [])
+    for index, customer in zip(rng.sample(range(count), len(specials)), specials, strict=True):
+        customers[index] = customer
+    return customers
+
+
+def _plan_recipe(customer: Customer, rng: Random) -> tuple[Bucket, list[Ingredient]]:
+    bucket = {Customer.HASTY: Bucket.SMALL, Customer.GOURMET: Bucket.LARGE}.get(customer)
+    bucket = bucket or rng.choice(list(Bucket))
+    size = rng.randint(CAPACITY[bucket] - 1, CAPACITY[bucket])
+    if customer == Customer.GOURMET:
+        fixed = [Ingredient.DARK_CHOCOLATE, Ingredient.PISTACHIO]
+    else:
+        fixed = [rng.choice(SAUCES)]
+    extras = [item for item in Ingredient if item not in SAUCES and item not in fixed]
+    return bucket, fixed + rng.sample(extras, size - len(fixed))
+
+
 def generate_orders(day_number: int, upgrades: Collection[str], rng: Random) -> list[PlannedOrder]:
     """Günler ilerledikçe müşteri sayısı artar, sabır azalır."""
     patience = 48 - 3 * day_number
     if Upgrade.PATIENT_CUSTOMERS in upgrades:
         patience *= 1.5
-    extras = [item for item in Ingredient if item not in SAUCES]
 
     orders: list[PlannedOrder] = []
     arrival = 2.0
-    for index in range(4 + day_number):
-        if index >= MAX_WAITING_CUSTOMERS:
-            arrival = max(arrival, orders[index - MAX_WAITING_CUSTOMERS].expires_after)
-        bucket = rng.choice(list(Bucket))
-        size = rng.randint(CAPACITY[bucket] - 1, CAPACITY[bucket])
-        ingredients = [rng.choice(SAUCES), *rng.sample(extras, size - 1)]
-        orders.append(PlannedOrder(bucket, ingredients, arrival, arrival + patience))
+    for customer in _plan_customers(day_number, 4 + day_number, rng):
+        if len(orders) >= MAX_WAITING_CUSTOMERS:
+            # Sabırlar farklı olduğundan geliş sırasına değil, ayrılma zamanına bakılır.
+            departures = sorted(order.expires_after for order in orders)
+            arrival = max(arrival, departures[-MAX_WAITING_CUSTOMERS])
+        bucket, ingredients = _plan_recipe(customer, rng)
+        expires = arrival + patience * PATIENCE_FACTORS[customer]
+        orders.append(PlannedOrder(customer, bucket, ingredients, arrival, expires))
         arrival += rng.uniform(6, 12)
     return orders
 
@@ -102,6 +128,7 @@ def evaluate(
     bucket: Bucket,
     given: Sequence[str],
     patience_left: float,
+    customer: Customer = Customer.NORMAL,
 ) -> ServeResult:
     """patience_left, müşterinin kalan sabrının 0 ile 1 arasındaki oranıdır."""
     missing = (Counter(wanted) - Counter(given)).total()
@@ -112,6 +139,7 @@ def evaluate(
 
     payment = BUCKET_PRICES[wanted_bucket]
     tip_share = max(0, 2 - mistakes) / 2
-    return ServeResult(
-        True, mistakes, payment, round(payment * MAX_TIP_RATE * patience_left * tip_share)
-    )
+    if customer == Customer.GOURMET and mistakes:
+        tip_share = 0  # Gurme tek hatada bahşiş bırakmaz.
+    tip = payment * MAX_TIP_RATE * TIP_FACTORS[customer] * patience_left * tip_share
+    return ServeResult(True, mistakes, payment, round(tip))
