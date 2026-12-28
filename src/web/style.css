@@ -163,9 +163,21 @@ input {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--space-5);
-  align-items: start;
-  padding-top: var(--space-5);
+  align-items: center;
+  padding-top: 1rem;
 }
+.mascot { display:block; width:clamp(150px,27vh,255px); margin:0 auto 1rem; }
+.login .board, .counter, .upgrades {
+  border:2px solid #75492d;
+  border-radius:18px;
+  background:#fffaf0;
+  box-shadow:0 5px #71462e30;
+}
+.login .board { max-height:60vh; overflow:auto; padding:1.5rem }
+.login .board h2 { border-bottom:2px dashed #d4ae85; padding-bottom:1rem }
+.login .board h2::before { content:"★"; color:#be7117; margin-right:.55rem }
+.login input, .login button { border-radius:12px; min-height:3.2rem }
+.login input { min-width:0 }
 .login h1 {
   max-width: 11em;
   font-size: clamp(2rem, 5vw, 3.25rem);
@@ -228,11 +240,8 @@ input {
 .checkout {
   grid-column: 1 / -1;
 }
-.counter,
-.upgrades {
+.counter, .upgrades {
   padding: var(--space-3);
-  background: var(--surface);
-  border-radius: var(--radius);
 }
 .counter {
   display: grid;

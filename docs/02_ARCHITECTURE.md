@@ -30,6 +30,10 @@ Uygulama ve veritabanı Render'da, Frankfurt bölgesinde çalışır. Ayarlar `r
 
 ### Bir siparişin akışı
 
+Tarayıcı her müşteri için ayrı bir kova ve pişirme durumu tutar. Müşteri değiştirildiğinde pişirme sürer. İkinci makine, aynı anda iki siparişin pişmesine izin verir. Pişme sınırları ve kova kapasiteleri `GET /api/catalog` yanıtından okunur.
+
+Ekran, açık kovalara ayrılan malzemeleri kullanılabilir stoktan geçici olarak düşer. Son kat çıkarılırsa veya müşteri giderse ilgili miktar serbest kalır. Servis sürerken tekrar gönderim engellenir. Sonrasında `GET /api/state` ile stok, kasa ve siparişler yenilenir. Sayfa yenilenirse henüz gönderilmeyen kova ve pişirme ilerlemesi kaybolur.
+
 ```mermaid
 sequenceDiagram
     participant W as Oyun ekranı

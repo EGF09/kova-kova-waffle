@@ -95,6 +95,7 @@ function leaderboard(rows, mine) {
 async function showLogin() {
   showTill(null);
   const input = h("input", {
+    placeholder: "Örn. Tuba",
     id: "nickname",
     name: "nickname",
     required: true,
@@ -126,6 +127,7 @@ async function showLogin() {
     h(
       "section",
       {},
+      h("img", { class: "mascot", src: "waffle.svg", alt: "" }),
       h("h1", {}, "Waffle yanmadan, müşteri kaçmadan yetiş."),
       h("p", {}, `Beş gün boyunca büfe senin. ${coins(100)} ile başlıyorsun, en çok kazanan listenin başına geçer.`),
       form,
@@ -148,6 +150,17 @@ function showShop(state) {
   const cartTotal = () => Object.entries(cart).reduce((sum, [code, count]) => sum + prices[code] * count, 0);
   const left = () => state.money - cartTotal();
   const updates = [];
+
+  async function purchase(button, action) {
+    if (screen.inert) return;
+    screen.inert = true;
+    try {
+      await busy(button, action);
+    } finally {
+      screen.inert = false;
+      if (button.isConnected) refresh();
+    }
+  }
 
   function refresh() {
     showTill(state);
@@ -186,9 +199,9 @@ function showShop(state) {
       type: "button",
       "aria-label": `${name} al, ${coins(price)}`,
       onclick: () =>
-        busy(button, async () => {
+        purchase(button, async () => {
           state = await api("/upgrades", { upgrade: code });
-        }).then(refresh),
+        }),
     });
     updates.push(() => {
       const owned = state.upgrades.includes(code);
@@ -220,16 +233,16 @@ function showShop(state) {
     "Hepsinden birer tane ekle",
   );
   const summary = h("p", { class: "cart", "aria-live": "polite" });
-  const buy = h("button", { type: "button", onclick: () => busy(buy, buyCart).then(refresh) }, "Yalnızca al");
+  const buy = h("button", { type: "button", onclick: () => purchase(buy, buyCart) }, "Yalnızca al");
   const start = h("button", {
     type: "button",
     class: "primary",
     onclick: () =>
-      busy(start, async () => {
+      purchase(start, async () => {
         buy.disabled = true;
         await buyCart();
         showCafe(await api("/days", {}));
-      }).then(() => start.isConnected && refresh()),
+      }),
   });
   updates.push(() => {
     const total = cartTotal();
@@ -237,6 +250,9 @@ function showShop(state) {
     oneOfEach.disabled = left() < setPrice || Object.values(cart).some((count) => count >= MAX_PURCHASE);
     summary.textContent = total ? `Sepet ${coins(total)}, kasada ${coins(left())} kalır` : "Sepet boş";
     buy.disabled = total === 0;
+    start.disabled = !total && !Object.values(state.stock).some(Boolean) &&
+      state.money >= Math.min(...Object.values(prices));
+    if (start.disabled) summary.textContent = "Günü açmak için sepete malzeme ekle.";
     start.textContent = total ? `Al ve ${dayNumber}. günü aç` : `${dayNumber}. günü aç`;
   });
 

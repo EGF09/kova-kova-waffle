@@ -5,6 +5,13 @@ Kova waffle siparişlerini yetiştirmeye çalıştığınız, tarayıcıda oynan
 
 Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsamı [Ürün Gereksinim Dokümanı](docs/01_PRD.md) içinde açıklanır.
 
+## Nasıl oynanır?
+
+1. Takma adınla büfeyi aç. Alışverişte “Hepsinden birer tane ekle” ile başlangıç sepetini hazırlayıp günü aç.
+2. Müşteri kartını seç ve pişirmeyi başlat. Gösterge yeşil alandayken “Waffle’ı al” düğmesine bas.
+3. İstenen kova boyunu seç. Sarı işaretli malzemeleri ekle. Hatalı katları sondan çıkarabilirsin.
+4. Sabır çubuğu bitmeden servis et. Gün sonu fişinde kazancını gör ve ertesi gün için stok veya geliştirme al. Beşinci günün ardından sıralama açılır.
+
 ## Canlı Erişim
 - **Canlı Uygulama:** https://kova-kova-waffle.onrender.com
 - **Health Check:** https://kova-kova-waffle.onrender.com/health
@@ -24,6 +31,8 @@ docker compose up --build
 - API'yi tarayıcıdan deneme: http://localhost:8000/docs
 
 ## Geliştirme
+Chrome ile ekran testleri için geliştirme ortamına ayrıca `python -m pip install playwright==1.66.1` kurun. Aşağıdaki test komutunda `pytest tests/test_cafe.py` kullanarak ekran testlerini tek başına çalıştırabilirsiniz. Playwright yoksa pytest bu modülü atlar.
+
 Test ortamını aşağıdaki adımlarla hazırladıktan sonra yalnızca oyun kurallarını sınamak için test komutunda `pytest tests/test_game.py` kullanın. [Mimari belgesi](docs/02_ARCHITECTURE.md) pişirme sürelerini ve kazanç hesabını açıklar.
 
 Python 3.13 veya üstü gerekir. Entegrasyon testleri gerçek bir PostgreSQL kullanır.

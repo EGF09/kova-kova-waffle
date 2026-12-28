@@ -1,27 +1,83 @@
-/* Ana oyun ekranının stilleri (issue #8). Renkler style.css içindeki değişkenlerden gelir. */
-.cafe-orders {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--space-3);
+.cafe { padding-top: 0.7rem; }
+.shift, .ticket-title, .sizes { display:flex; align-items:center; justify-content:space-between; gap:.4rem }
+.shift h1 { font-size:1.55rem }
+.day-clock, .ticket strong { font-variant-numeric:tabular-nums }
+.day-clock { font-weight:800 }
+.queue, .desk, .pantry { display:grid; gap:.8rem }
+.queue { grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:.6rem }
+.cafe section, .ticket, .waiting {
+  background:#fffaf0; border:2px solid #71462e; border-radius:18px;
+  box-shadow:0 4px #89503244; padding:1rem;
 }
-.cafe-orders > li {
-  display: grid;
-  gap: var(--space-2);
-  align-content: start;
-  padding: var(--space-3);
-  background: var(--surface);
-  border: 2px solid var(--text);
-  border-radius: var(--radius);
+.ticket { text-align:left; position:relative; padding:.6rem .8rem .6rem 4rem }
+.ticket[aria-pressed=true], .sizes [aria-pressed=true] { background:#fff0ba; border-color:#a65612; box-shadow:0 0 0 2px #e69b19 }
+.ticket .guest { position:absolute; left:.5rem; top:.8rem; font-size:2.6rem }
+.ticket small { color:var(--text-soft); display:block }
+.ticket progress { display:block; width:100%; height:10px; margin:.3rem 0; accent-color:#357442 }
+.recipe { display:flex; flex-wrap:wrap }
+.recipe .ingredient-icon { width:1.6rem; height:1.6rem }
+.waiting { text-align:center; padding:2rem }
+.feedback { padding:.45rem 0; min-height:2.4rem; font-weight:800; text-align:center; color:#235029 }
+.feedback.warning { color:#93152c; background:#fff2e2; border-radius:12px }
+.desk { grid-template-columns:1fr 1.85fr 1fr }
+.desk section { display:flex; flex-direction:column; text-align:center; align-items:center; gap:.6rem }
+.desk section > button, .sizes { width:100% }
+.desk section > button:first-of-type { margin-top:auto }
+.desk p, .desk section > span { font-size:.9rem; color:var(--text-soft) }
+.desk button { border-radius:12px; padding:.35rem; border-color:#885533 }
+.desk h2 { font-size:1.25rem; margin-bottom:.3rem }
+.sizes button { flex:1; font-size:.9rem }
+.pantry { grid-template-columns:repeat(2,1fr); width:100%; gap:.4rem }
+.pantry button { display:flex; gap:.25rem; align-items:center; text-align:left; font-size:.9rem; border:1px solid #ceb495 }
+.pantry b { margin-left:auto; padding:3px 6px; background:#f6ead7; border-radius:8px }
+.pantry .needed { background:#ffebac; border-color:#c58620 }
+.iron {
+  margin:auto; width:min(100%,165px); aspect-ratio:1; padding:10px; border-radius:28%;
+  background:#483b34; border:6px solid #aa1831; box-shadow:0 8px #751f2b, inset 0 4px 8px #231712;
 }
-.cafe-orders li li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.waffle {
+  height:100%; border-radius:50%; border:5px solid #ffc065;
+  background:repeating-linear-gradient(#ffbd52 0 5px,transparent 5px 20px),
+    repeating-linear-gradient(90deg,#ffbd52 0 5px,#c57a23 5px 20px);
+  transform:rotate(-12deg); box-shadow:0 4px 0 #8b481b;
 }
-.cafe-orders progress {
-  width: 100%;
-  accent-color: var(--accent);
+[data-stage=empty] .waffle { filter:grayscale(1) brightness(.4) }
+[data-stage=raw] .waffle { filter:saturate(.55) brightness(1.4) }
+[data-stage=burnt] .waffle { filter:brightness(.36) }
+.dial {
+  height:14px; width:95%; border-radius:20px; position:relative;
+  background:linear-gradient(to right,#f8c24b var(--ready),#63ad64 var(--ready) var(--burnt),#d94343 var(--burnt));
 }
-.cafe-waiting {
-  padding: var(--space-5) 0;
+.dial::after { content:""; position:absolute; left:var(--pos); top:-4px; height:22px; width:5px; background:#40251c; border-radius:4px }
+.bake:enabled { background:#ffd54a }
+.cup {
+  width:100%; max-width:215px; min-height:185px; margin:auto; padding:6px 12px;
+  background:repeating-linear-gradient(90deg,#e35353 0 26px,#fff2d4 26px 52px);
+  border-block:6px solid #a42133; border-radius:8px 8px 30px 30px;
+  display:flex; flex-direction:column-reverse; gap:1px;
+}
+.cup span { display:flex; align-items:center; justify-content:center; gap:5px; font-size:.82rem; font-weight:800; background:#fff9e8; border-radius:12px }
+.cup .ingredient-icon { width:22px; height:22px }
+@media(max-width:950px) {
+  .ticket { padding:.55rem }
+  .guest { display:none }
+  .desk { grid-template-columns:1fr 1fr }
+  .desk section:nth-child(2) { grid-column:1/-1; grid-row:2 }
+  .pantry { grid-template-columns:repeat(3,1fr) }
+}
+@media(max-width:620px) {
+  .cafe { padding-inline:.5rem }
+  .queue,.desk { gap:.4rem }
+  .ticket-title { display:grid; font-size:.82rem; gap:0 }
+  .ticket { padding:.35rem }
+  .recipe .ingredient-icon { width:1.25rem; height:1.25rem }
+  .desk section { padding:.5rem; gap:.4rem; min-width:0 }
+  .desk h2 { font-size:1rem }
+  .iron { width:95px }
+  .cup { min-height:110px; padding:3px }
+  .cup span { font-size:.75rem }
+  .pantry { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .pantry button { font-size:.8rem }
+  .pantry .ingredient-icon { width:1.45rem; height:1.45rem }
+  .feedback { font-size:.87rem }
 }

@@ -21,7 +21,7 @@ DATABASE_URL=postgresql://waffle@localhost:5433/waffle pytest -v
 
 ## Test Sonuçları
 
-Son yerel çalıştırma: 27 Aralık 2026
+Son yerel çalıştırma: 28 Aralık 2026
 
 | Dosya | Test | Geçen | Kalan |
 | :--- | :---: | :---: | :---: |
@@ -30,7 +30,12 @@ Son yerel çalıştırma: 27 Aralık 2026
 | `tests/test_health.py` | 3 | 3 | 0 |
 | `tests/test_game.py` | 28 | 28 | 0 |
 | `tests/test_web.py` | 5 | 5 | 0 |
-| **Toplam** | **72** | **72** | **0** |
+| `tests/test_cafe.py` | 3 | 3 | 0 |
+| **Toplam** | **75** | **75** | **0** |
+
+28 Aralık 2026 tarihinde Chrome ve Playwright ile üç ekran testi çalıştırıldı. Tarayıcı istekleri FastAPI TestClient üzerinden PostgreSQL test şemasına yönlendirildi. Tarayıcı ve sunucu saatleri birlikte ilerletildi. Her gün bir sipariş servis edildi, kalan müşterilerin süresi geçirildi ve beşinci gün takma ad sıralamada doğrulandı.
+
+Diğer iki testte çiğ ve yanık waffle, biten stok, kapasite, son katı çıkarma ve 390 piksel genişlikte yatay taşma kontrol edildi. Geliştirme testinde oyuncunun başlangıç bütçesi test şemasında 700 ₺ olarak ayarlandı. Üç geliştirme arayüzden satın alındı. Uzayan sabır, iki makinenin eş zamanlı çalışması ve hızlı pişirme doğrulandı.
 
 Canlı deneme: 27 Aralık 2026'da canlı adreste gerçek saatle bir oyun günü oynandı, 2. gün başlatıldı ve 14 kural ihlali ile hata durumu denendi. Hepsi beklenen sonucu verdi. İlk denemede siparişler geç kalmış göründü, nedeni denemeyi yapan bilgisayarın saatinin 56 saniye geri olmasıydı. Bu yüzden ekranın sunucu saatini kullanması mimari belgesine eklendi.
 
@@ -40,8 +45,8 @@ Güncel CI sonuçları: https://github.com/EGF09/kova-kova-waffle/actions
 
 ## Bilinen Kısıtlar
 
-- Açık günün ekranı (`src/web/cafe.js`) geçicidir: pişirme ve kova doldurma yok, sipariş tek düğmeyle servis edilir.
-- Ekranların tıklama akışı otomatik test edilmiyor, tarayıcıda elle deneniyor.
+- Yeni pişirme ve servis ekranı yerelde sınandı. Canlı ortamda beş günlük doğrulama bekliyor.
+- Tarayıcı testleri Chrome ve Playwright gerektirir. Varsayılan CI paketlerinde Playwright olmadığı için bu üç test atlanır.
 - Pişme süresini tarayıcı bildirir. Sunucu yalnızca geçen süreden uzun olmadığını denetler (ADR-01).
 - Entegrasyon testleri çalışan bir PostgreSQL ister, veritabanı yoksa ilgili test başarısız olur.
 - Test istemcisi, kullanılan `httpx` paketinin ileride değişeceğine dair bir uyarı veriyor. Sonuçları etkilemiyor.

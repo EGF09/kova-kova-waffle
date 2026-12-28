@@ -1,82 +1,246 @@
-// Ana oyun ekranı (issue #8). Bu sürüm geçicidir: pişirme ve kova doldurma yerine tek düğme var.
-// app.js yalnızca openCafe işlevini çağırır, bu dosyanın içi serbestçe değiştirilebilir.
-
 import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, now } from "./common.js";
 
-const BAKE_MS = 4500;
+const button = (text, onclick, props = {}) => h("button", { type: "button", onclick, ...props }, text);
+const seconds = (ms) => Math.max(0, Math.ceil(ms / 1000));
+const count = (items, code) => items.filter(item => item === code).length;
 
-/**
- * Açık günü root içinde gösterir.
- * state: GET /api/state yanıtı. onChange(money): para değişince. onDayOver(): gün bitince.
- * Ekrandan çıkarken çağrılacak temizleme işlevini döndürür.
- */
-export function openCafe(root, { state, onChange, onDayOver, onError }) {
-  const stock = { ...state.stock };
-  const orders = state.day.orders.map((order) => ({ ...order }));
-  const list = h("ul", { class: "cafe-orders" });
-  root.replaceChildren(h("h1", {}, `${state.day.day_number}. gün`), list);
+export function openCafe(root, { state, catalog, onChange, onDayOver, onError }) {
+  const { day, upgrades } = state;
+  const [ready, limit] = upgrades.includes("fast_machine")
+    ? catalog.fast_bake_range_ms : catalog.bake_range_ms;
+  const machines = upgrades.includes("second_machine") ? 2 : 1;
+  let selected = null;
+  let pending = false;
+  let stopped = false;
+  const queue = h("div", { class: "queue" });
+  const desk = h("div", { class: "desk" });
+  const message = h("p", { role: "status", class: "feedback" });
+  const clock = h("span", { class: "day-clock" });
+  const waiting = h("p", { class: "waiting" });
+  function tell(text, error = false) {
+    message.textContent = text;
+    message.classList.toggle("warning", error);
+  }
 
-  async function serve(order, button) {
-    button.disabled = true;
-    const left = { ...stock };
-    const ingredients = order.ingredients.filter((item) => left[item]-- > 0);
-    try {
-      const result = await api(`/orders/${order.id}/serve`, {
-        bucket_size: order.bucket_size,
-        baked_ms: BAKE_MS,
-        ingredients,
-      });
-      for (const item of ingredients) stock[item] -= 1;
-      order.status = result.accepted ? "served" : "rejected";
-      onChange(result.money);
-    } catch (error) {
-      button.disabled = false;
-      onError(error);
+  const tickets = day.orders.map((order, index) => {
+    const patience = h("progress", { max: 1, "aria-label": "Kalan sabır" });
+    const time = h("strong");
+    const phase = h("small");
+    const card = button("", () => {
+      if (pending || selected === ticket) return;
+      selected = ticket;
+      tell("");
+      draw();
+      refresh();
+    }, { class: "ticket", hidden: true });
+    card.append(
+      h("span", { class: "guest", "aria-hidden": "true" }, ["👩🏽‍🦱","👨🏻‍🦰","👵🏼","🧑🏽","👩🏻"][index % 5]),
+      h("span", { class: "ticket-title" }, "#" + (index + 1) + " · " + BUCKETS[order.bucket_size], time),
+      patience,
+      h("span", { class: "recipe" }, order.ingredients.map(code =>
+        h("span", { title: INGREDIENTS[code], "aria-label": INGREDIENTS[code] }, ingredientIcon(code)))),
+      phase,
+    );
+    queue.append(card);
+    const ticket = {
+      order, card, time, patience, phase, index,
+      start: Date.parse(order.arrives_at), end: Date.parse(order.expires_at),
+      size: null, layers: [], baking: null, baked: null,
+    };
+    return ticket;
+  });
+  root.replaceChildren(
+    h("div", { class: "shift" }, h("h1", {}, day.day_number + ". gün"), clock),
+    queue, waiting, message, desk,
+  );
+
+  const baking = () => tickets.filter(t => !t.card.hidden && t.baking !== null);
+  const reserved = code => tickets.reduce((sum, t) => sum + count(t.layers, code), 0);
+  const available = code => (state.stock[code] ?? 0) - reserved(code);
+  function add(code) {
+    if (!selected.size) return tell("Önce kova boyunu seç.", true);
+    if (selected.layers.length >= catalog.capacity[selected.size]) {
+      return tell("Kova doldu. Bir kat çıkar veya daha büyük kova seç.", true);
     }
+    if (available(code) <= 0) return tell(INGREDIENTS[code] + " bitti veya başka kovada.", true);
+    selected.layers.push(code);
+    tell("");
+    draw();
+  }
+
+  function cook() {
+    const t = selected;
+    if (t.baking === null) {
+      if (baking().length >= machines) return tell("Makine dolu. Önce pişen waffle’ı al.", true);
+      t.baking = now();
+      tell("Gösterge yeşil alana geldiğinde waffle’ı al.");
+    } else {
+      const duration = Math.floor(now() - t.baking);
+      if (duration < ready) return tell("Waffle henüz çiğ. Biraz daha bekle.", true);
+      t.baking = null;
+      if (duration > limit) tell("Waffle yandı. Yenisini pişir.", true);
+      else {
+        t.baked = duration;
+        tell("Waffle hazır. Kovayı kontrol edip servis et.");
+      }
+    }
+    draw();
     refresh();
   }
 
-  const cards = orders.map((order) => {
-    const patience = h("progress", { max: "1", "aria-label": "Kalan sabır" });
-    const button = h("button", { type: "button", onclick: () => serve(order, button) }, "Servis et");
-    const card = h(
-      "li",
-      { hidden: true },
-      h("h2", {}, BUCKETS[order.bucket_size]),
-      patience,
-      h("ul", {}, order.ingredients.map((item) => h("li", {}, ingredientIcon(item), INGREDIENTS[item]))),
-      button,
-    );
-    return { order, card, patience, button, arrives: Date.parse(order.arrives_at), expires: Date.parse(order.expires_at) };
-  });
-  const waiting = h("p", { class: "cafe-waiting" }, "Yeni müşteri bekleniyor…");
-  list.append(...cards.map(({ card }) => card));
-  root.append(waiting);
-
-  let over = false;
-  function refresh() {
-    if (over) return;
-    const time = now();
-    for (const { order, card, patience, button, arrives, expires } of cards) {
-      card.hidden = order.status !== "open" || time < arrives || time >= expires;
-      patience.value = (expires - time) / (expires - arrives);
-      button.textContent = time < arrives + BAKE_MS ? "Pişiyor…" : "Servis et";
-      if (time < arrives + BAKE_MS) button.disabled = true;
-      else if (button.dataset.ready !== "1") {
-        button.dataset.ready = "1";
-        button.disabled = false;
+  async function serve() {
+    if (pending || !selected) return;
+    const t = selected;
+    if (!t.size || !t.layers.length) return tell("Kova seç ve malzeme ekle.", true);
+    if (t.baked === null) return tell("Önce tam pişmiş waffle’ı makineden al.", true);
+    pending = true;
+    draw();
+    try {
+      const result = await api("/orders/" + t.order.id + "/serve", {
+        bucket_size: t.size, ingredients: t.layers, baked_ms: t.baked,
+      });
+      if (stopped) return;
+      t.order.status = result.accepted ? "served" : "rejected";
+      onChange(result.money);
+      tell(result.accepted
+        ? "Servis tamam! " + result.payment + " ₺ + " + result.tip + " ₺ bahşiş"
+        : "Müşteri kovayı almadı. Siparişte çok fazla hata vardı.", !result.accepted);
+      await sync();
+    } catch (error) {
+      if (error.status === 401) return onError(error);
+      tell(error.message, true);
+      await sync();
+    } finally {
+      pending = false;
+      if (!stopped) {
+        refresh();
+        draw();
       }
     }
-    waiting.hidden = cards.some(({ card }) => !card.hidden);
-    if (cards.every(({ order, expires }) => order.status !== "open" || time >= expires)) {
-      over = true;
-      onDayOver();
+  }
+
+  async function sync() {
+    try {
+      const updated = await api("/state");
+      if (stopped) return;
+      if (updated.day.day_number !== day.day_number) return location.reload();
+      state.stock = updated.stock;
+      onChange(updated.money);
+      for (const t of tickets) {
+        t.order.status = updated.day.orders.find(o => o.id === t.order.id).status;
+      }
+    } catch (error) {
+      if (error.status === 401) return onError(error);
+      close();
+      desk.replaceChildren(button("Stoku yeniden yükle", () => location.reload()));
+      tell("Güncel stok alınamadı. Devam etmek için yeniden yükle.", true);
     }
   }
-  const timer = setInterval(refresh, 200);
-  refresh();
-  return () => {
-    over = true;
+
+  let updateOven = () => {};
+  function draw() {
+    desk.replaceChildren();
+    desk.inert = pending;
+    updateOven = () => {};
+    if (!selected || stopped) return;
+    const t = selected;
+    const dial = h("div", { class: "dial" });
+    const level = h("strong");
+    const label = h("span");
+    const bake = button("", cook, { class: "bake" });
+    const iron = h("div", { class: "iron", "aria-hidden": "true" }, h("div", { class: "waffle" }));
+    const oven = h("section", {}, h("h2", {}, "1 · Pişir"), iron, level, dial, label, bake);
+    dial.style.setProperty("--ready", 100 * ready / (limit + 1500) + "%");
+    dial.style.setProperty("--burnt", 100 * limit / (limit + 1500) + "%");
+    updateOven = time => {
+      const running = t.baking !== null;
+      const ms = t.baked ?? (running ? Math.max(0, time - t.baking) : 0);
+      const burnt = ms > limit;
+      const status = burnt ? "Yanık" : ms >= ready ? "Tam pişmiş" : "Çiğ";
+      level.textContent = running ? status + " · " + (ms / 1000).toFixed(1) + " sn" :
+        t.baked !== null ? "Servise hazır" : "Makine hazır";
+      label.textContent = (ready / 1000) + "–" + (limit / 1000) + " sn · " + baking().length + "/" + machines + " makine dolu";
+      iron.dataset.stage = burnt ? "burnt" : ms >= ready ? "done" : running ? "raw" : "empty";
+      dial.style.setProperty("--pos", Math.min(100, 100 * ms / (limit + 1500)) + "%");
+      bake.disabled = pending || t.baked !== null;
+      bake.textContent = running ? (burnt ? "Yanığı çıkar" : "Waffle’ı al") :
+        t.baked !== null ? "Pişti ✓" : "Pişirmeye başla";
+    };
+
+    const sizes = Object.keys(BUCKETS).map(code => button(
+      BUCKETS[code].split(" ")[0] + " · " + catalog.capacity[code],
+      () => {
+        if (t.layers.length > catalog.capacity[code]) return tell("Bu kova için önce kat çıkar.", true);
+        t.size = code;
+        tell("");
+        draw();
+      }, { "aria-pressed": String(code === t.size) },
+    ));
+    const ingredients = Object.keys(INGREDIENTS).map(code => {
+      const needed = count(t.order.ingredients, code) > count(t.layers, code);
+      const item = button("", () => add(code), { class: needed ? "needed" : "" });
+      item.append(ingredientIcon(code), INGREDIENTS[code], h("b", {}, available(code)));
+      return item;
+    });
+    const pantry = h("section", {}, h("h2", {}, "2 · Kovayı doldur"),
+      h("div", { class: "sizes" }, sizes),
+      h("p", {}, "Sarı kutular siparişte eksik olanlar."),
+      h("div", { class: "pantry" }, ingredients));
+    const layers = h("div", { class: "cup" }, t.layers.map(code =>
+      h("span", {}, ingredientIcon(code), INGREDIENTS[code])));
+    const delivery = h("section", {}, h("h2", {}, "3 · Servis et"),
+      h("p", {}, "#" + (t.index + 1) + " · " + (t.size ? BUCKETS[t.size] + " · " + t.layers.length + "/" + catalog.capacity[t.size] : "Kova seç")),
+      layers, button("Son katı çıkar", () => { t.layers.pop(); tell(""); draw(); }, { disabled: !t.layers.length }),
+      button(pending ? "Gönderiliyor…" : "Servis et", serve, { class: "primary" }));
+    desk.append(oven, pantry, delivery);
+    updateOven(now());
+  }
+
+  function refresh() {
+    if (stopped) return;
+    const time = now();
+    let released = false;
+    clock.textContent = seconds(Date.parse(day.ends_at) - time) + " sn kaldı";
+    for (const t of tickets) {
+      const active = t.order.status === "open" && time >= t.start && time < t.end;
+      t.card.hidden = !active;
+      if (!active) {
+        if (!pending && t.layers.length) {
+          t.layers = [];
+          released = true;
+        }
+        continue;
+      }
+      t.time.textContent = seconds(t.end - time) + " sn";
+      t.patience.value = (t.end - time) / (t.end - t.start);
+      t.phase.textContent = t.baking === null ? (t.baked !== null ? "Hazır" : "Bekliyor") :
+        time - t.baking > limit ? "Yanık!" : time - t.baking >= ready ? "Makineden al!" : "Pişiyor…";
+    }
+    if (pending) return;
+    const active = tickets.filter(t => !t.card.hidden);
+    if (!active.length && tickets.every(t => t.order.status !== "open" || time >= t.end)) {
+      close();
+      onDayOver();
+      return;
+    }
+    if (selected === null || !active.includes(selected)) {
+      if (selected?.order.status === "open") tell("Müşterinin sabrı bitti.", true);
+      selected = active[0] ?? null;
+      if (selected || desk.childElementCount) draw();
+    } else if (released) draw();
+    for (const t of active) t.card.setAttribute("aria-pressed", String(selected === t));
+    waiting.hidden = !!selected;
+    if (!selected) {
+      const next = tickets.find(t => t.order.status === "open" && t.start > time);
+      waiting.textContent = "Sıradaki müşteri " + seconds(next.start - time) + " saniye sonra geliyor…";
+    }
+    updateOven(time);
+  }
+  function close() {
+    stopped = true;
     clearInterval(timer);
-  };
+  }
+  const timer = setInterval(refresh, 100);
+  refresh();
+  return close;
 }

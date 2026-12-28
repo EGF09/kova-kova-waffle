@@ -1,0 +1,133 @@
+"""Chrome üzerinden FastAPI ve test PostgreSQL şemasını birlikte sınar."""
+
+from random import Random
+from urllib.parse import urlsplit
+
+import pytest
+from sqlalchemy import update
+
+from src.api import routes
+from src.db import get_engine
+from src.db.models import Player
+
+pw = pytest.importorskip("playwright.sync_api")
+
+
+@pytest.fixture
+def cafe(client, clock, monkeypatch):
+    monkeypatch.setattr(routes, "SystemRandom", lambda: Random(42))
+
+    def dispatch(route):
+        request = route.request
+        url = urlsplit(request.url)
+        if url.hostname != "waffle.test":
+            route.abort()
+            return
+        headers = {
+            k: v for k, v in request.headers.items() if k in ("authorization", "content-type")
+        }
+        response = client.request(
+            request.method, url.path, headers=headers, content=request.post_data
+        )
+        route.fulfill(
+            status=response.status_code,
+            body=response.content,
+            content_type=response.headers["content-type"],
+        )
+
+    with pw.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome")
+        page = browser.new_page(viewport={"width": 1366, "height": 768})
+        page.set_default_timeout(4000)
+        page.route("**/*", dispatch)
+        page.clock.install(time=clock.now)
+        page.clock.pause_at(clock.now.timestamp() * 1000 + 1000)
+        page.goto("http://waffle.test/")
+        page.locator("#nickname").fill("TubaTest")
+        page.get_by_text("Büfeyi aç").click()
+        page.locator(".shop").wait_for()
+        yield page
+        browser.close()
+
+
+def advance(page, clock, seconds):
+    clock.advance(seconds)
+    page.clock.fast_forward(seconds * 1000)
+
+
+def start(page, clock):
+    page.get_by_text("Hepsinden birer tane ekle").click()
+    page.locator(".checkout .primary").click()
+    page.locator(".cafe").wait_for()
+    advance(page, clock, 3)
+    page.locator(".ticket:visible").first.wait_for()
+
+
+def test_baking_and_capacity_errors(cafe, clock):
+    start(cafe, clock)
+    cafe.locator(".bake").click()
+    cafe.locator(".bake").click()
+    assert "çiğ" in cafe.locator(".feedback").inner_text()
+    advance(cafe, clock, 8)
+    cafe.locator(".bake").click()
+    assert "yandı" in cafe.locator(".feedback").inner_text()
+    cafe.locator(".sizes button").first.click()
+    cafe.locator(".pantry button").first.click()
+    cafe.locator(".pantry button").first.click()
+    assert "bitti" in cafe.locator(".feedback").inner_text()
+    for i in range(1, 4):
+        cafe.locator(".pantry button").nth(i).click()
+    assert "Kova doldu" in cafe.locator(".feedback").inner_text()
+    cafe.get_by_text("Son katı çıkar").click()
+    assert cafe.locator(".cup span > .ingredient-icon").count() == 2
+    cafe.set_viewport_size({"width": 390, "height": 844})
+    assert cafe.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_five_days(cafe, clock):
+    for day in range(1, 6):
+        start(cafe, clock)
+        cafe.locator(".bake").click()
+        order = cafe.locator(".ticket:visible").first
+        size = order.locator(".ticket-title").inner_text().split(" · ")[1].split()[0]
+        cafe.locator(".sizes button").filter(has_text=size).click()
+        for _ in range(order.locator(".recipe .ingredient-icon").count()):
+            cafe.locator(".pantry .needed").first.click()
+        assert not cafe.locator(".pantry .needed").count()
+        advance(cafe, clock, 5)
+        cafe.locator(".bake").click()
+        cafe.get_by_text("Servis et", exact=True).click()
+        cafe.get_by_text("Servis tamam!", exact=False).wait_for()
+        cafe.locator(".desk:not([inert])").wait_for(state="attached")
+        advance(cafe, clock, 300)
+        cafe.locator(".receipt").wait_for()
+        assert cafe.locator(".receipt .served").count() == 1
+        if day < 5:
+            cafe.locator(".after button").click()
+    cafe.locator(".ranking .mine").wait_for()
+    assert "TubaTest" in cafe.locator(".mine").inner_text()
+
+
+def test_upgrade_effects(cafe, clock):
+    # Yalnızca bu test oyuncusunun başlangıç bütçesini artır.
+    key = cafe.evaluate("localStorage.getItem('waffle-token')")
+    with get_engine().begin() as db:
+        db.execute(
+            update(Player).where(Player.token_hash == routes.hash_token(key)).values(money=700)
+        )
+    cafe.reload()
+    for i in range(3):
+        cafe.locator(".upgrades button").nth(i).click()
+        pw.expect(cafe.locator(".upgrades button").nth(i)).to_have_text("Alındı")
+    start(cafe, clock)
+    assert cafe.locator(".ticket:visible strong").first.inner_text() == "67 sn"
+    advance(cafe, clock, 25)
+    assert cafe.locator(".ticket:visible").count() == 3
+    for i in range(2):
+        cafe.locator(".ticket:visible").nth(i).click()
+        cafe.locator(".bake").click()
+    cafe.locator(".ticket:visible").nth(2).click()
+    cafe.locator(".bake").click()
+    assert "Makine dolu" in cafe.locator(".feedback").inner_text()
+    advance(cafe, clock, 2)
+    assert cafe.get_by_text("Makineden al!", exact=True).count() == 2
