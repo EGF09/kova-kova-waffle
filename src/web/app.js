@@ -3,6 +3,7 @@
 import { openCafe } from "./cafe.js";
 import { restaurant } from "./restaurant.js";
 import { sound, soundSettings } from "./sounds.js";
+import { titleScreen } from "./title.js";
 import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, token } from "./common.js";
 
 const GROUPS = [
@@ -327,6 +328,7 @@ async function finishDay() {
       await wait(500);
       state = await api("/state");
     }
+    sound("end");
     await showDayEnd(state);
   } catch (error) {
     showError(error);
@@ -428,23 +430,33 @@ async function showDayEnd(state) {
 // --- Açılış ---
 
 /** Ücretsiz sunucu uykudan uyanana kadar bekler. */
-async function waitForServer() {
+async function waitForServer(onSlow) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       if ((await fetch("/health")).ok) return;
     } catch {
       // Sunucu uyanırken bağlantı kesilebilir, aşağıda yeniden denenir.
     }
-    if (attempt === 2) screen.append(h("p", {}, "Sunucu uyanıyor, bir dakika kadar sürebilir."));
+    if (attempt === 2) onSlow("Sunucu uyanıyor, bir dakika kadar sürebilir.");
     await wait(2500);
   }
 }
 
 async function open() {
-  await waitForServer();
+  const title = titleScreen(async () => leaderboard(await api("/leaderboard")));
+  show("title", ...title.content);
+  closeScreen = title.close;
+  await waitForServer(title.say);
   catalog = await api("/catalog");
-  if (token.get()) route(await api("/state"));
-  else await showLogin();
+  title.say("");
+  const state = token.get() ? await api("/state") : null;
+  // Açık günde süre sunucuda işler, oyuncu açılışta bekletilmez.
+  if (state?.day && !state.day.is_over) route(state);
+  else if (state && !state.game_finished) title.ready("Devam et", () => route(state));
+  else title.ready("Oyna", () => {
+    token.clear();
+    void showLogin();
+  });
 }
 
 try {
@@ -452,6 +464,7 @@ try {
 } catch (error) {
   showError(error);
   if (error.status !== 401) {
+    screen.className = "";
     screen.replaceChildren(h("button", { type: "button", class: "primary", onclick: () => location.reload() }, "Tekrar dene"));
   }
 }
