@@ -22,6 +22,9 @@ from src.game.catalog import (
 MAX_WAITING_CUSTOMERS = 3
 MAX_TIP_RATE = 0.3
 NEXT_CUSTOMER_DELAY = 2.0  # bekleyen kalmayınca sıradaki müşterinin geliş süresi, saniye
+START_RATING = 3.0
+START_REVIEWS = 5  # oyun başındaki 3 yıldızlı yorumlar, ilk müşteri puanı uçurmasın diye
+MISSED_STARS = 1  # kaçan veya kovayı almayan müşterinin yıldızı
 ENDLESS_PLAN_SIZE = 6  # can sayısından fazla olmalı, yoksa oyun bitmeden müşteri tükenir
 
 
@@ -47,6 +50,7 @@ class ServeResult:
     mistakes: int
     payment: int
     tip: int
+    stars: int
 
 
 def arrival_gap(day_number: int) -> float:
@@ -66,9 +70,36 @@ def _plan_recipe(customer: Customer, rng: Random) -> tuple[Bucket, list[Ingredie
     return bucket, fixed + rng.sample(extras, size - len(fixed))
 
 
-def _plan_customers(day_number: int, rng: Random) -> list[Customer]:
+def customer_stars(mistakes: int, patience_left: float) -> int:
+    """Kovayı alan müşterinin yıldızı. Hata ve bekletme düşürür, en az 2 olur."""
+    late = (patience_left < 0.5) + (patience_left < 0.2)
+    return max(MISSED_STARS + 1, 5 - mistakes - late)
+
+
+def restaurant_rating(stars: int, reviews: int) -> float:
+    """Müşteri yıldızlarının başlangıç yorumlarıyla birlikte ortalaması, 1 ile 5 arasındadır."""
+    return round((START_RATING * START_REVIEWS + stars) / (START_REVIEWS + reviews), 1)
+
+
+def customer_count(day_number: int, rating: float = START_RATING) -> int:
+    """Günler ilerledikçe ve puan yükseldikçe müşteri artar."""
+    if rating >= 4.5:
+        extra = 2
+    elif rating >= 3.5:
+        extra = 1
+    else:
+        extra = 0 if rating >= 2.5 else -1
+    return 4 + day_number + extra
+
+
+def pay_rate(rating: float) -> float:
+    """Ücretin çarpanı: 1 yıldızda 0,8, 3 yıldızda 1, 5 yıldızda 1,2."""
+    return 1 + (rating - START_RATING) / 10
+
+
+def _plan_customers(day_number: int, count: int, rng: Random) -> list[Customer]:
     """Özel müşterileri günün rastgele sıralarına yerleştirir."""
-    customers = [Customer.NORMAL] * (4 + day_number)
+    customers = [Customer.NORMAL] * count
     specials = SPECIAL_CUSTOMERS.get(day_number, [])
     for index, customer in zip(
         rng.sample(range(len(customers)), len(specials)), specials, strict=True
@@ -77,14 +108,17 @@ def _plan_customers(day_number: int, rng: Random) -> list[Customer]:
     return customers
 
 
-def generate_orders(day_number: int, upgrades: Collection[str], rng: Random) -> list[PlannedOrder]:
+def generate_orders(
+    day_number: int, upgrades: Collection[str], rng: Random, rating: float = START_RATING
+) -> list[PlannedOrder]:
     """Günler ilerledikçe müşteri sayısı artar, sabır azalır, özel müşteriler çoğalır."""
     patience = 48 - 5 * day_number
     if Upgrade.PATIENT_CUSTOMERS in upgrades:
         patience *= 1.5
 
     gap = arrival_gap(day_number)
-    return _schedule(_plan_customers(day_number, rng), patience, 2.0, (gap, gap + 6), [], rng)
+    customers = _plan_customers(day_number, customer_count(day_number, rating), rng)
+    return _schedule(customers, patience, 2.0, (gap, gap + 6), [], rng)
 
 
 def endless_patience(served: int) -> int:
@@ -189,18 +223,19 @@ def evaluate(
     given: Sequence[str],
     patience_left: float,
     customer: Customer = Customer.NORMAL,
+    rating: float = START_RATING,
 ) -> ServeResult:
     """patience_left, müşterinin kalan sabrının 0 ile 1 arasındaki oranıdır."""
     missing = (Counter(wanted) - Counter(given)).total()
     extra = (Counter(given) - Counter(wanted)).total()
     mistakes = max(missing, extra) + (bucket != wanted_bucket)
     if mistakes * 2 > len(wanted):
-        return ServeResult(False, mistakes, 0, 0)
+        return ServeResult(False, mistakes, 0, 0, MISSED_STARS)
 
     price = BUCKET_PRICES[wanted_bucket]
-    payment = round(price * (1 - mistakes / len(wanted)))
+    payment = round(price * pay_rate(rating) * (1 - mistakes / len(wanted)))
     tip_share = max(0, 2 - mistakes) / 2
     if customer == Customer.GOURMET and mistakes:
         tip_share = 0  # Gurme tek hatada bahşiş bırakmaz.
     tip = price * MAX_TIP_RATE * TIP_FACTORS[customer] * patience_left * tip_share
-    return ServeResult(True, mistakes, payment, round(tip))
+    return ServeResult(True, mistakes, payment, round(tip), customer_stars(mistakes, patience_left))

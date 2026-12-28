@@ -48,6 +48,7 @@ class OrderOut(BaseModel):
     status: str
     payment: int
     tip: int
+    stars: int | None
 
 
 class DayOut(BaseModel):
@@ -55,6 +56,7 @@ class DayOut(BaseModel):
     started_at: datetime
     ends_at: datetime
     is_over: bool
+    opening_rating: float
     orders: list[OrderOut]
 
 
@@ -63,6 +65,8 @@ class StateOut(BaseModel):
     mode: Mode
     money: int
     total_earned: int
+    rating: float
+    next_customers: int | None  # sıradaki günün müşteri sayısı
     stock: dict[Ingredient, int]
     upgrades: list[Upgrade]
     day: DayOut | None
@@ -80,6 +84,7 @@ class ServeOut(BaseModel):
     mistakes: int
     payment: int
     tip: int
+    stars: int
     money: int
 
 
@@ -87,3 +92,4 @@ class LeaderboardRow(BaseModel):
     rank: int
     nickname: str
     total_earned: int
+    rating: float | None  # puan sisteminden önce biten oyunlarda boş

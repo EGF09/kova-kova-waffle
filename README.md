@@ -29,6 +29,12 @@ Kova waffle siparişlerini yetiştirmeye çalıştığınız, tarayıcıda oynan
 
 İkisinin en yüksek bahşişi normalin iki katıdır. Beş günlük oyunda aceleci 2. gün, gurme 3. gün gelmeye başlar. Alışveriş ekranı o gün kaç özel müşteri geleceğini yazar.
 
+### Restoran puanı
+
+Her müşteri 1 ile 5 arasında yıldız verir. Hata yapmak ve bekletmek yıldızı düşürür, kaçan veya kovayı almayan müşteri 1 yıldız verir. Puan 3,0 ile başlar ve bütün müşterilerin ortalamasıyla değişir.
+
+Beş günlük oyunda puan gün sonunda değişir. Yüksek puan ertesi gün daha çok müşteri getirir ve kova ücretini en fazla %20 artırır, düşük puan ikisini de azaltır. Sonsuz modda puan her müşteriden sonra değişir ve yalnızca ücreti etkiler. Sıralama kazanca göredir, puan yanında görünür.
+
 ### Sonsuz mod
 
 Takma adını yazıp “Sonsuz mod” düğmesine bas. Gün ve alışveriş yoktur, iki makine baştan açıktır. Kaçan veya kovayı almayan her müşteri üç candan birini götürür. Servis yaptıkça müşteriler sabırsızlaşır.

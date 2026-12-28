@@ -1,5 +1,6 @@
 """Chrome üzerinden FastAPI ve test PostgreSQL şemasını birlikte sınar."""
 
+import re
 from random import Random
 from urllib.parse import urlsplit
 
@@ -98,7 +99,9 @@ def test_five_days(cafe, clock):
     for day in range(1, 6):
         # Alışveriş ekranı aceleciyi 2. günden, gurmeyi 3. günden itibaren haber verir.
         assert cafe.locator(".today .special").count() == min(day - 1, 2)
+        expected = int(re.search(r"Bugün (\d+) müşteri", cafe.locator(".shop").inner_text())[1])
         start(cafe, clock)
+        assert cafe.locator(".ticket").count() == expected
         cafe.locator(".bake").click()
         order = cafe.locator(".ticket:visible").first
         size = order.locator(".ticket-title").inner_text().split(" · ")[1].split()[0]
@@ -114,10 +117,16 @@ def test_five_days(cafe, clock):
         advance(cafe, clock, 300)
         cafe.locator(".receipt").wait_for()
         assert cafe.locator(".receipt .served").count() == 1
+        assert cafe.locator(".receipt .served .stars").inner_text() == "★★★★★"
+        pw.expect(cafe.locator(".receipt dl")).to_contain_text("Restoran puanı")
+        if day == 1:
+            pw.expect(cafe.locator(".receipt dl")).to_contain_text("★ 3,0 → ★ 2,4")
+            assert "★ 2,4" in cafe.locator("#till").inner_text()
         if day < 5:
             cafe.locator(".after button").click()
     cafe.locator(".ranking .mine").wait_for()
     assert "TubaTest" in cafe.locator(".mine").inner_text()
+    assert "★" in cafe.locator(".mine .stars").inner_text()
 
 
 def test_upgrade_effects(cafe, clock):

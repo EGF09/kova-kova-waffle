@@ -4,9 +4,11 @@ from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 from sqlalchemy.exc import OperationalError
 
-from src.db import get_session
+from src.db import get_engine, get_session
+from src.db.models import Order
 from src.main import app
 from tests.conftest import Game
 
@@ -377,3 +379,66 @@ def test_leaderboards_are_separate(client, clock):
     assert "Sonsuzcu" in names("endless")
     assert "Sonsuzcu" not in names("classic")
     assert_error(client.get("/api/leaderboard?mode=yok"), 422, "INVALID_REQUEST")
+
+
+def set_all_stars(stars):
+    """Oyuncunun kayıtlı siparişlerini istenen yıldıza getirir."""
+    with get_engine().begin() as connection:
+        connection.execute(update(Order).values(stars=stars))
+
+
+def test_rating_changes_only_after_the_day(stocked):
+    assert (stocked.state()["rating"], stocked.state()["next_customers"]) == (3.0, 5)
+    order = stocked.start_day()[0]
+    stocked.wait_for(order)
+
+    assert stocked.serve(order).json()["stars"] == 5
+    assert stocked.state()["rating"] == 3.0
+
+    stocked.finish_day()
+    state = stocked.state()
+    # 5 başlangıç yorumu, 5 yıldızlı bir servis ve kaçan 4 müşteri: (15 + 5 + 4) / 10
+    assert (state["day"]["opening_rating"], state["rating"]) == (3.0, 2.4)
+    assert [item["stars"] for item in state["day"]["orders"]].count(1) == 4
+    assert state["next_customers"] == 5
+    assert len(stocked.start_day()) == 5
+
+
+def test_good_rating_brings_customers_and_money(stocked):
+    stocked.start_day()
+    stocked.finish_day()
+    set_all_stars(5)
+    assert (stocked.state()["rating"], stocked.state()["next_customers"]) == (4.0, 7)
+
+    orders = stocked.start_day()
+    assert len(orders) == 7
+    stocked.wait_for(orders[0])
+    price = {"small": 30, "medium": 50, "large": 70}[orders[0]["bucket_size"]]
+    assert stocked.serve(orders[0]).json()["payment"] == round(price * 1.1)
+
+
+def test_endless_rating_changes_with_every_customer(endless):
+    endless.start_day()
+    order = open_orders(endless)[0]
+    endless.wait_for(order)
+    endless.serve(order)
+    state = endless.state()
+    assert (state["rating"], state["next_customers"]) == (3.3, None)
+
+    endless.clock.advance(600)
+    # Kaçan üç müşteri sayılır, oyun bittikten sonra süresi dolanlar sayılmaz: (20 + 3) / 9
+    assert endless.state()["rating"] == 2.6
+
+
+def test_leaderboard_shows_rating(client, clock):
+    runner = Game(client, clock, "Puanlı", mode="endless")
+    runner.start_day()
+    clock.advance(600)
+
+    def rating():
+        rows = client.get("/api/leaderboard?mode=endless").json()
+        return next(row["rating"] for row in rows if row["nickname"] == "Puanlı")
+
+    assert rating() == 2.2
+    set_all_stars(None)  # Puan sisteminden önceki oyunlar
+    assert rating() is None

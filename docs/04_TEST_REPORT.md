@@ -4,8 +4,8 @@
 
 | Tür | Dosya | Neyi sınar |
 | :--- | :--- | :--- |
-| Birim | `test_game.py`, `test_db.py` | Sipariş üretimi, kova kapasitesi, pişme ve sabır sınırları, sonsuz modun müşteri planı, stok, sipariş uyumu, ücret ve bahşiş, veritabanı ayarları |
-| Entegrasyon | `test_api.py`, `test_health.py` | API'yi gerçek bir PostgreSQL ile: para, stok, süre, yetki, günlerin ilerlemesi, sıralama. `/health` veritabanı açıkken `200`, ulaşılamazken `503` döner |
+| Birim | `test_game.py`, `test_db.py` | Sipariş üretimi, kova kapasitesi, pişme ve sabır sınırları, sonsuz modun müşteri planı, stok, sipariş uyumu, ücret ve bahşiş, yıldız ve restoran puanının sınır değerleri, veritabanı ayarları |
+| Entegrasyon | `test_api.py`, `test_health.py` | API'yi gerçek bir PostgreSQL ile: para, stok, süre, yetki, günlerin ilerlemesi, sıralama, puanın ne zaman değiştiği ve neyi etkilediği. `/health` veritabanı açıkken `200`, ulaşılamazken `503` döner |
 | Ekran dosyaları | `test_web.py` | Sayfanın kullandığı her dosyanın sunulduğu, sunucudaki her malzeme, kova ve geliştirme kodunun ekranda karşılığı olduğu |
 | Tarayıcı | `test_cafe.py` | Oyunun Chrome'da gerçekten oynanabildiği |
 | Konteyner | CI'daki `docker` işi | Projenin `docker compose` ile başladığı ve `/health` adresinin yanıt verdiği |
@@ -16,7 +16,7 @@
 
 ### Tarayıcı testlerinin kapsamı
 
-- **Oyun akışı:** Beş gün, her gün bir servis, alışverişte özel müşterilerin haber verilmesi, beşinci günün sonunda sıralama. Müşteriye tıklayarak seçim, süresi dolan müşterinin ayrılması, son servisin sonucunun fişten önce görünmesi.
+- **Oyun akışı:** Beş gün, her gün bir servis, alışverişte özel müşterilerin haber verilmesi, beklenen müşteri sayısının doğru çıkması, fişte yıldızlar ve puan, beşinci günün sonunda sıralama. Müşteriye tıklayarak seçim, süresi dolan müşterinin ayrılması, son servisin sonucunun fişten önce görünmesi.
 - **Hazırlık:** Çiğ ve yanık waffle, biten stok, dolu kova, son katı çıkarma, çöp kutusu. Müşteri ayrılınca hazırlığın korunması.
 - **Kontroller:** Sürükleyerek malzeme ekleme ve servis, 390 piksel genişlikte dokunarak oynama, yatay taşma olmaması, sepet sıfırlama düğmeleri.
 - **Geliştirmeler:** Uzayan sabır, iki makinenin aynı anda çalışması, hızlı pişirme. Bu testte oyuncunun parası 700 ₺ olarak ayarlanır.
@@ -42,15 +42,15 @@ Son çalıştırma: 29 Aralık 2026
 
 | Dosya | Test | Yerelde geçen | CI'da geçen |
 | :--- | :---: | :---: | :---: |
-| `tests/test_api.py` | 41 | 41 | 41 |
+| `tests/test_api.py` | 45 | 45 | 45 |
 | `tests/test_db.py` | 5 | 5 | 5 |
-| `tests/test_game.py` | 67 | 67 | 67 |
+| `tests/test_game.py` | 91 | 91 | 91 |
 | `tests/test_health.py` | 3 | 3 | 3 |
 | `tests/test_web.py` | 6 | 6 | 6 |
 | `tests/test_cafe.py` | 26 | 26 | Atlanır |
-| **Toplam** | **148** | **148** | **122** |
+| **Toplam** | **176** | **176** | **150** |
 
-Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı testleri orada atlanır ve yalnızca yerelde çalışır. Sayılar [28 Aralık tarihli `main` koşusuyla](https://github.com/EGF09/kova-kova-waffle/actions/runs/52344126720) karşılaştırıldı. Güncel koşular [Actions sayfasındadır](https://github.com/EGF09/kova-kova-waffle/actions).
+Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı testleri orada atlanır ve yalnızca yerelde çalışır. Güncel koşular [Actions sayfasındadır](https://github.com/EGF09/kova-kova-waffle/actions).
 
 **Kod kalitesi:** Ruff uyarı vermiyor. SonarCloud `main` dalında hata, güvenlik açığı ve kod tekrarı bulmadı, 9 küçük düzen uyarısı verdi. Dokuzu da bu raporla aynı PR'da giderildi.
 
@@ -70,6 +70,8 @@ Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı test
 | 29 Aralık | Yerel | Sonsuz mod dört ekran boyutunda, canlar bitene kadar | Betik 75 saniyede 16 müşteriye servis yaptı, bırakınca oyun üç kayıpla bitti ve skor sıralamaya girdi |
 | 29 Aralık | Yerel | Aceleci ve gurmenin 3 ve 5. günlerdeki görünüşü, dört ekran boyutunda | Kart, balon ve yüzleri ayırt ediliyor, taşma yok. Bu günlere veritabanından geçildi |
 | 29 Aralık | Yerel | Önceki sürümde açılan oyunla yeni sürüme geçiş | Oyun, stok ve sıralama yerinde kaldı |
+| 29 Aralık | Yerel | Restoran puanı: aynı geçiş, ardından iki mod dört ekran boyutunda | Eski oyun ve sıralama yerinde kaldı, eski skorların puanı “—” göründü. Taşma ve tarayıcı hatası yok |
+| 29 Aralık | Benzetim | Puanın zorluğa etkisi, dört oyuncu hızı, her birinde 800 oyun | Hızlı oyuncu 5. günde ortalama 10 müşterinin %96'sına yetişti. Orta hızda, geliştirme almadan toplam kazanç 1.540 ₺'den 1.740 ₺'ye çıktı |
 
 ## Bilinen Kısıtlar
 

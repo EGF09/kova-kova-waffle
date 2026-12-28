@@ -47,13 +47,15 @@ def test_match_and_tip(given, bucket, mistakes, tip):
     result = rules.evaluate(Bucket.SMALL, LAYERS, bucket, given, 1)
     accepted = mistakes < 2
     payment = {0: 30, 1: 20}.get(mistakes, 0)
-    assert result == rules.ServeResult(accepted, mistakes, payment, tip)
+    assert result == rules.ServeResult(
+        accepted, mistakes, payment, tip, 5 - mistakes if accepted else 1
+    )
 
 
 def test_half_missing_is_accepted_for_half_price():
     wanted = (*LAYERS, "kiwi")
     assert rules.evaluate(Bucket.MEDIUM, wanted, Bucket.MEDIUM, LAYERS[:2], 1) == rules.ServeResult(
-        True, 2, 25, 0
+        True, 2, 25, 0, 3
     )
 
 
@@ -205,3 +207,43 @@ def test_endless_plan_respects_waiting_customers(waiting):
             count = sum(leaves > at for leaves in waiting)
             count += sum(o.arrives_after <= at < o.expires_after for o in orders)
             assert count <= 3
+
+
+@pytest.mark.parametrize(
+    "mistakes,patience_left,stars",
+    [
+        (0, 1, 5),
+        (0, 0.5, 5),
+        (0, 0.49, 4),
+        (0, 0.2, 4),
+        (0, 0.19, 3),
+        (1, 1, 4),
+        (2, 0.1, 2),
+        (3, 0.1, 2),
+    ],
+)
+def test_stars_depend_on_accuracy_and_speed(mistakes, patience_left, stars):
+    assert rules.customer_stars(mistakes, patience_left) == stars
+
+
+def test_refused_bucket_gets_one_star():
+    assert rules.evaluate(Bucket.SMALL, LAYERS, Bucket.SMALL, [], 1).stars == 1
+
+
+@pytest.mark.parametrize("stars,reviews,rating", [(0, 0, 3), (25, 5, 4), (5, 5, 2), (5, 1, 3.3)])
+def test_rating_is_an_average_with_starting_reviews(stars, reviews, rating):
+    assert rules.restaurant_rating(stars, reviews) == rating
+
+
+@pytest.mark.parametrize(
+    "rating,count", [(1, 6), (2.4, 6), (2.5, 7), (3, 7), (3.4, 7), (3.5, 8), (4.4, 8), (4.5, 9)]
+)
+def test_rating_changes_customer_count(rating, count):
+    assert rules.customer_count(3, rating) == count
+    assert len(rules.generate_orders(3, [], Random(1), rating)) == count
+
+
+@pytest.mark.parametrize("rating,payment", [(1, 24), (3, 30), (5, 36)])
+def test_rating_changes_payment_but_not_tip(rating, payment):
+    result = rules.evaluate(Bucket.SMALL, LAYERS, Bucket.SMALL, LAYERS, 1, rating=rating)
+    assert (result.payment, result.tip) == (payment, 9)

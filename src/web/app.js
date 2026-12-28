@@ -5,7 +5,7 @@ import { portrait, restaurant } from "./restaurant.js";
 import { sound, settingsMenu } from "./sounds.js";
 import { ask, savesScreen } from "./saves.js";
 import { titleScreen } from "./title.js";
-import { api, BUCKETS, CUSTOMERS, h, ingredientIcon, INGREDIENTS, saves } from "./common.js";
+import { api, BUCKETS, CUSTOMERS, h, ingredientIcon, INGREDIENTS, ratingText, saves } from "./common.js";
 
 const GROUPS = [
   ["Soslar", ["milk_chocolate", "white_chocolate", "dark_chocolate"]],
@@ -57,6 +57,7 @@ function showTill(state, money = state?.money) {
   till.hidden = !state;
   if (!state) return;
   till.replaceChildren(
+    h("div", { class: "rating" }, h("dt", {}, "Puan"), h("dd", {}, ratingText(state.rating))),
     h("div", {}, h("dt", {}, "Kasa"), h("dd", { class: "price" }, coins(money))),
   );
 }
@@ -135,6 +136,7 @@ function leaderboard(rows, mine, mode = "classic") {
         { class: row === mine ? "mine" : "" },
         h("span", { class: "rank" }, `${row.rank}.`),
         h("span", { class: "name" }, row.nickname),
+        h("span", { class: "stars", title: "Restoran puanı" }, ratingText(row.rating)),
         h("span", {}, coins(row.total_earned)),
       ),
     ),
@@ -214,6 +216,7 @@ function showLogin(slot) {
       h("li", {}, "Kova boyunu seç. Sarı malzemeleri kovaya sürükle veya üzerlerine dokun."),
       h("li", {}, "Müşteri ayrılsa bile hazırlığın kalır. Kovayı istediğin müşteriye sürükle veya seçili müşteriye servis et. Çöpe at yalnızca etkin tezgâhı temizler."),
       h("li", {}, "Yüzü kızarmış aceleci müşteri az bekler. Bıyıklı, bereli gurme tek hatada bahşiş bırakmaz. İkisinin de bahşişi yüksektir."),
+      h("li", {}, "Müşteriler doğru ve hızlı servise 5 yıldıza kadar verir. Restoran puanın yükselince daha çok müşteri gelir ve daha çok öder."),
       h("li", {}, "Sonsuz modda alışveriş yoktur. Kaçan veya kovayı almayan her müşteri bir can götürür, müşteriler giderek sabırsızlaşır.")));
   show(
     "login",
@@ -368,7 +371,7 @@ function showShop(state) {
       "header",
       {},
       h("h1", {}, `${dayNumber}. güne hazırlan`),
-      h("p", {}, "Büfe açıkken alışveriş yapılamaz, eksiklerini şimdi tamamla."),
+      h("p", {}, h("strong", {}, `Bugün ${state.next_customers} müşteri bekleniyor.`), " Büfe açıkken alışveriş yapılamaz, eksiklerini şimdi tamamla."),
     ),
     todaysSpecials(catalog.special_customers[dayNumber]),
     h(
@@ -434,7 +437,11 @@ async function finishDay() {
 
 const RESULTS = { served: "Memnun", rejected: "Kovayı almadı", open: "Kaçtı" };
 
-function receipt(day) {
+/** Günün puanı nasıl değiştirdiği: "★ 3,0 → ★ 4,0". */
+const ratingChange = (state) => ratingText(state.day.opening_rating) + " → " + ratingText(state.rating);
+
+function receipt(state) {
+  const { day } = state;
   const total = (key) => day.orders.reduce((sum, order) => sum + order[key], 0);
   const count = (status) => day.orders.filter((order) => order.status === status).length;
   const line = (label, value, className = "") => h("div", { class: className }, h("dt", {}, label), h("dd", {}, value));
@@ -451,6 +458,7 @@ function receipt(day) {
           { class: order.status },
           h("span", {}, BUCKETS[order.bucket_size]),
           h("span", {}, RESULTS[order.status]),
+          h("span", { class: "stars", role: "img", "aria-label": `${order.stars ?? 0} yıldız` }, "★".repeat(order.stars ?? 0)),
           h("span", {}, order.status === "served" ? coins(order.payment + order.tip) : "—"),
         ),
       ),
@@ -462,12 +470,14 @@ function receipt(day) {
       line("Kovayı almayan", count("rejected")),
       line("Kaçan müşteri", count("open")),
       line("Bahşiş", coins(total("tip"))),
+      line("Restoran puanı", ratingChange(state)),
       line("Günün kazancı", coins(total("payment") + total("tip")), "total"),
     ),
   );
 }
 
-function endlessSummary({ day, total_earned: score }) {
+function endlessSummary(state) {
+  const { day, total_earned: score } = state;
   const served = day.orders.filter((order) => order.status === "served");
   const rejected = day.orders.filter((order) => order.status === "rejected").length;
   const line = (label, value, className = "") => h("div", { class: className }, h("dt", {}, label), h("dd", {}, value));
@@ -482,6 +492,7 @@ function endlessSummary({ day, total_earned: score }) {
       line("Kovayı almayan", rejected),
       line("Kaçan müşteri", catalog.endless_lives - rejected),
       line("Bahşiş", coins(served.reduce((sum, order) => sum + order.tip, 0))),
+      line("Restoran puanı", ratingChange(state)),
       line("Toplam", coins(score), "total"),
     ),
   );
@@ -498,7 +509,7 @@ async function showDayEnd(state) {
     );
     show(
       "day-end",
-      receipt(state.day),
+      receipt(state),
       h(
         "section",
         { class: "after" },
@@ -524,7 +535,7 @@ async function showDayEnd(state) {
   const place = h("p", {}, finished);
   show(
     "day-end",
-    endless ? endlessSummary(state) : receipt(state.day),
+    endless ? endlessSummary(state) : receipt(state),
     h("section", { class: "after" }, h("h1", {}, `Toplam ${coins(state.total_earned)} kazandın.`), place, again, board),
   );
   try {

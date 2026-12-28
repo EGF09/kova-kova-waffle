@@ -114,6 +114,33 @@ def _is_over(db: Session, day: GameDay, now: datetime) -> bool:
     ).one()
 
 
+def _reviews(now: datetime):
+    """Ayrılan müşterilerin yıldız toplamı, sayısı ve bunların servis almayanları, oyuncu başına."""
+    unserved = func.count().filter(Order.status != "served")
+    return (
+        select(GameDay.player_id, func.sum(Order.stars), func.count(), unserved)
+        .join(Order, Order.game_day_id == GameDay.id)
+        .where(Order.stars.is_not(None), or_(Order.status != "open", Order.expires_at <= now))
+        .group_by(GameDay.player_id)
+    )
+
+
+def _average(mode: str, stars: int, reviews: int, unserved: int) -> float:
+    if mode == catalog.Mode.ENDLESS:
+        # Oyun bittikten sonra süresi dolan müşteriler sayılmaz, puan can bitince sabitlenir.
+        late = max(0, unserved - catalog.ENDLESS_LIVES)
+        stars, reviews = stars - late * rules.MISSED_STARS, reviews - late
+    return rules.restaurant_rating(stars, reviews)
+
+
+def _rating(db: Session, player: Player, now: datetime, without: GameDay | None = None) -> float:
+    query = _reviews(now).where(GameDay.player_id == player.id)
+    if without:
+        query = query.where(GameDay.id != without.id)
+    row = db.execute(query).one_or_none()
+    return _average(player.mode, *row[1:]) if row else rules.START_RATING
+
+
 def _require_closed_cafe(db: Session, player: Player, now: datetime) -> GameDay | None:
     day = _last_day(db, player)
     if day and not _is_over(db, day, now):
@@ -137,6 +164,7 @@ def _add_orders(
             ingredients=order.ingredients,
             arrives_at=now + timedelta(seconds=order.arrives_after),
             expires_at=now + timedelta(seconds=order.expires_after),
+            stars=rules.MISSED_STARS,
         )
         for order in planned
     )
@@ -205,23 +233,31 @@ def _state(db: Session, player: Player, now: datetime) -> StateOut:
     stock = db.scalars(select(Stock).where(Stock.player_id == player.id))
     day = _last_day(db, player)
     day_out = None
+    rating = _rating(db, player, now)
     last_day = 1 if player.mode == catalog.Mode.ENDLESS else catalog.LAST_DAY
     if day:
         orders = db.scalars(
             select(Order).where(Order.game_day_id == day.id).order_by(Order.arrives_at)
         )
+        opening_rating = _rating(db, player, now, without=day)
         day_out = DayOut(
             day_number=day.day_number,
             started_at=day.started_at,
             ends_at=day.ends_at,
             is_over=_is_over(db, day, now),
+            opening_rating=opening_rating,
             orders=[OrderOut.model_validate(order) for order in orders],
         )
+        if player.mode == catalog.Mode.CLASSIC and not day_out.is_over:
+            rating = opening_rating  # Beş günlük oyunda puan gün bitince değişir.
+    next_day = day.day_number + 1 if day else 1
     return StateOut(
         nickname=player.nickname,
         mode=player.mode,
         money=player.money,
         total_earned=player.total_earned,
+        rating=rating,
+        next_customers=rules.customer_count(next_day, rating) if next_day <= last_day else None,
         stock={row.ingredient: row.quantity for row in stock},
         upgrades=_upgrades(db, player),
         day=day_out,
@@ -310,7 +346,8 @@ def start_day(player: LockedPlayer, db: Db, now: Now) -> StateOut:
     if endless:
         _plan_next_customers(db, day, now)
     else:
-        planned = rules.generate_orders(day_number, _upgrades(db, player), SystemRandom())
+        rating = _rating(db, player, now, without=day)
+        planned = rules.generate_orders(day_number, _upgrades(db, player), SystemRandom(), rating)
         _add_orders(db, day, planned, now)
     db.commit()
     return _state(db, player, now)
@@ -367,9 +404,11 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
         body.ingredients,
         patience_left,
         catalog.Customer(order.customer_type),
+        _rating(db, player, now, without=None if endless else day),
     )
     order.status = "served" if result.accepted else "rejected"
     order.payment, order.tip, order.served_at = result.payment, result.tip, now
+    order.stars = result.stars
     player.money += result.payment + result.tip
     player.total_earned += result.payment + result.tip
     if not endless:
@@ -382,6 +421,7 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
         mistakes=result.mistakes,
         payment=result.payment,
         tip=result.tip,
+        stars=result.stars,
         money=player.money,
     )
 
@@ -397,8 +437,15 @@ def get_leaderboard(
         .where(Player.mode == mode, GameDay.day_number == last_day, _day_is_over(now))
         .order_by(Player.total_earned.desc(), Player.created_at)
         .limit(20)
-    )
+    ).all()
+    reviews = _reviews(now).where(GameDay.player_id.in_([player.id for player in players]))
+    ratings = {row[0]: _average(mode, *row[1:]) for row in db.execute(reviews)}
     return [
-        LeaderboardRow(rank=rank, nickname=player.nickname, total_earned=player.total_earned)
+        LeaderboardRow(
+            rank=rank,
+            nickname=player.nickname,
+            total_earned=player.total_earned,
+            rating=ratings.get(player.id),
+        )
         for rank, player in enumerate(players, start=1)
     ]

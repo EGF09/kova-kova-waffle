@@ -100,6 +100,7 @@ erDiagram
         string status
         int payment
         int tip
+        int stars
         datetime served_at
     }
     STOCK {
@@ -118,7 +119,8 @@ erDiagram
 - `GAME_DAYS` içinde `(player_id, day_number)` benzersizdir, aynı gün iki kez başlatılamaz.
 - `ORDERS.status` değerleri: `open`, `served`, `rejected`. Süresi dolan sipariş ayrıca işaretlenmez, `expires_at` değerinden anlaşılır.
 - `ORDERS.customer_type` değerleri: `normal`, `hasty`, `gourmet`.
-- `mode` ve `customer_type` sonradan eklendi. Uygulama ilk istekte `ADD COLUMN IF NOT EXISTS` ile eski tabloları tamamlar, eski kayıtlar `classic` ve `normal` olur.
+- `ORDERS.stars` sipariş açılırken 1 yazılır, servis bunu değiştirir. Böylece kaçan müşteri de 1 yıldız vermiş olur. Restoran puanı saklanmaz, ayrılan müşterilerin yıldızlarından hesaplanır.
+- `mode`, `customer_type` ve `stars` sonradan eklendi. Uygulama ilk istekte `ADD COLUMN IF NOT EXISTS` ile eski tabloları tamamlar. Eski kayıtlar `classic` ve `normal` olur, `stars` boş kalır ve puana girmez.
 - Sonsuz mod oyunu tek bir `GAME_DAYS` kaydıdır, `STOCK` kaydı yoktur.
 - `STOCK.quantity` ve `PLAYERS.money` sıfırın altına düşemez, bunu veritabanı kısıtı da engeller.
 - Para tam sayı olarak tutulur.
@@ -132,12 +134,12 @@ Oyuncu oluşturulunca rastgele bir anahtar verilir. Sıralama, katalog, sağlık
 | `GET /health` | Uygulama ve veritabanı durumu | `503` veritabanına ulaşılamıyor |
 | `GET /api/catalog` | Fiyatlar, kapasiteler, pişme aralıkları ve her günün özel müşterileri. Ekran bu sayıları ayrıca yazmaz. | - |
 | `POST /api/players` | Takma adla yeni oyun. `mode` verilmezse `classic` | `422` geçersiz takma ad |
-| `GET /api/state` | Para, stok, geliştirmeler, gün ve siparişler | `401` geçersiz anahtar |
+| `GET /api/state` | Para, stok, geliştirmeler, gün, siparişler, restoran puanı (`rating`) ve sıradaki günün müşteri sayısı (`next_customers`) | `401` geçersiz anahtar |
 | `POST /api/stock/purchases` | Malzeme satın alma (gün başlamadan) | `409 NO_SHOP` sonsuz modda, `409 NOT_ENOUGH_MONEY`, `409 DAY_IN_PROGRESS` |
 | `POST /api/upgrades` | Geliştirme satın alma (gün başlamadan) | `409 NO_SHOP` sonsuz modda, `409 NOT_ENOUGH_MONEY`, `409 ALREADY_OWNED`, `409 DAY_IN_PROGRESS` |
 | `POST /api/days` | Sıradaki günü başlatma | `409 DAY_IN_PROGRESS`, `409 GAME_FINISHED` |
 | `POST /api/orders/{id}/serve` | Siparişi servis etme | Aşağıdaki tablo |
-| `GET /api/leaderboard?mode=` | `classic` 5 günü tamamlayanlar, `endless` canları bitenler. Toplam kazanca göre | - |
+| `GET /api/leaderboard?mode=` | `classic` 5 günü tamamlayanlar, `endless` canları bitenler. Toplam kazanca göre. `rating`, puan sisteminden önceki oyunlarda `null` olur | - |
 
 Gün, süresi dolunca veya açık sipariş kalmayınca biter. Sonsuz mod, üçüncü müşteri kaçınca veya kovayı almayınca biter. Bunun için ayrı bir istek yoktur.
 
@@ -167,7 +169,7 @@ Gün, süresi dolunca veya açık sipariş kalmayınca biter. Sonsuz mod, üçü
 
 Kurala uygun ama çok hatalı kovayı müşteri almaz: yanıt `200` ve `accepted: false` olur, malzemeler harcanır, sipariş `rejected` olarak kapanır.
 
-Kabul edilen bir servisin yanıtı: `{"accepted": true, "mistakes": 0, "payment": 50, "tip": 12, "money": 162}`
+Kabul edilen bir servisin yanıtı: `{"accepted": true, "mistakes": 0, "payment": 50, "tip": 12, "stars": 5, "money": 162}`
 
 **Saat farkı:** Oyuncunun bilgisayar saati yanlış olabilir. Ekran, sabır ve geliş sürelerini `Date.now()` ile değil, `GET /api/state` yanıtındaki `server_time` ile hesaplar: önce `fark = server_time - Date.now()` bulunur, sonra her sürede `Date.now() + fark` kullanılır.
 
@@ -197,13 +199,16 @@ Sayılar `src/game/` içindedir, zorluk ayarında değişebilir.
 | Başlangıç parası | 140 |
 | Kova ücreti | Küçük 30, orta 50, büyük 70 |
 | Pişme aralığı | 4-7 saniye, `fast_machine` ile 2-5 saniye |
-| Müşteri sayısı | 1. gün 5, her gün bir fazla. Aynı anda en fazla 3 müşteri bekler. |
+| Müşteri sayısı | 1. gün 5, her gün bir fazla. Restoran puanı 4,5 ve üstünde 2, 3,5 ve üstünde 1 fazla, 2,5 altında 1 az. Aynı anda en fazla 3 müşteri bekler. |
 | Müşteri aralığı | 1. gün en az 6 saniye, her gün 1 saniye az. |
 | Erken gelen müşteri | Müşteri ayrılınca bekleyen kalmadıysa sıradaki 2 saniye sonra, kaldıysa günün en kısa aralığı kadar sonra gelir. |
 | Sabır | 1. gün 43 saniye, her gün 5 saniye az. `patient_customers` ile 1,5 katı. |
 | Hata sayısı | Eksik ve fazla malzemeden büyük olanı, kova boyu yanlışsa bir fazlası |
 | Ret | Hata sayısı istenen malzemenin yarısını geçerse müşteri kovayı almaz |
 | Ücret | Her hata, kova ücretini istenen malzeme sayısına bölünen payı kadar düşürür. 7 malzemede 3 hata: 70 yerine 40. |
+| Müşterinin yıldızı | 5'ten başlar. Her hata, sabrın yarısından azının kalması ve beşte birinden azının kalması birer yıldız düşürür. Servis alan en az 2, kaçan veya kovayı almayan 1 yıldız verir. |
+| Restoran puanı | Yıldızların ortalaması, başta beş tane 3 yıldızlı yorum varmış gibi hesaplanır. 5 günlük oyunda gün bitince, sonsuz modda her müşteriden sonra değişir. |
+| Puanın ücrete etkisi | 1 puanda 0,8, 3 puanda 1, 5 puanda 1,2 katı. Bahşiş değişmez. |
 | Bahşiş | En fazla tam ücretin %30'u. Kalan sabırla azalır, bir hatada yarıya, iki hatada sıfıra iner. |
 | Sonsuz mod | 3 can. Sabır 45 saniye, her 5 serviste 2 saniye azalır, en az 20 saniye. İlk 5 servisten sonra müşterilerin yaklaşık %25'i aceleci, %15'i gurmedir. |
 | Aceleci | Sabır 0,7 katı, küçük kova, bahşiş 2 katı. 2 ve 3. günde 1, 4 ve 5. günde 2 müşteri. |
