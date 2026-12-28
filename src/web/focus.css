@@ -1,0 +1,99 @@
+/* Dikkat düzeni: basılabilen düğmeler öne çıkar, tezgâhın üstündeki sahne geride kalır. */
+
+/* Düğmeler */
+:where(button:not(.visitor, .counter-iron, .iron, .ticket)) {
+  --edge:#c39a72;
+  position:relative;
+  box-shadow:0 4px var(--edge);
+  transition:transform .08s, box-shadow .08s;
+}
+:where(button:not(.visitor, .counter-iron, .iron, .ticket)):where(:enabled:active) {
+  transform:translateY(3px);
+  box-shadow:0 1px var(--edge);
+}
+:where(button:disabled) { box-shadow:none }
+button.primary { --edge:#7d1f3c }
+
+/* Sahne */
+.cafe .restaurant {
+  height:clamp(150px,22vh,205px);
+  background-image:linear-gradient(#fff3e0a8,#fff3e0a8),url("restaurant.svg");
+}
+.cafe .promenade { display:none }
+.cafe .restaurant button.visitor, .cafe .chef { height:56% }
+.cafe .chef:not(.walking) .torso { animation:none }
+
+/* Bekleme yazısı sipariş kartı kadar yer tutar, müşteri gelince tezgâh kaymaz. */
+.cafe .waiting { display:grid; place-items:center; min-height:5.35rem; margin-top:.6rem }
+
+/* Tezgâh */
+.desk section { box-shadow:0 5px #89503255 }
+.desk section > :is(.bake, .primary) { min-height:3.5rem; font:800 1.15rem/1.1 var(--display) }
+.desk .bake:enabled { --edge:#b57a12; color:#40251c; background:#ffc933; border-color:#8a5a0c }
+.desk .bake[data-stage=raw]:enabled { background:#ffedb8 }
+.desk .bake[data-stage=done]:enabled { --edge:#174a20; color:#fff; background:#2b7a37; border-color:#174a20 }
+.desk .bake[data-stage=burnt]:enabled { --edge:#6d101a; color:#fff; background:#b3202c; border-color:#6d101a }
+.desk .primary.idle:enabled { --edge:#d9aab5; color:#7b2a40; background:#f7dfe4; border-color:#d9aab5 }
+.desk .cup-actions button { --edge:#dcc7ae; font-size:.85rem }
+.sizes button { min-height:2.9rem; font-weight:800 }
+.pantry button { --edge:#e2d0b8; min-height:2.9rem; font-size:.95rem; background:#fbf5ea; color:var(--text-soft) }
+.pantry button:not(.needed) .ingredient-icon { opacity:.55 }
+.pantry .needed { --edge:#b5720c; color:var(--text); background:#ffdf70; border-color:#8a5a0c; font-weight:800 }
+.pantry .needed b { background:#fffaf0 }
+
+/* Sıradaki adım. Halka düğmenin dışında durur, düğme yerinden oynamaz. */
+.next::after {
+  content:"";
+  position:absolute;
+  inset:-7px;
+  z-index:1;
+  border:4px solid #f07c00;
+  border-radius:18px;
+  pointer-events:none;
+}
+.desk section > .next::before {
+  content:"";
+  position:absolute;
+  left:1rem;
+  top:calc(50% - .55rem);
+  border:.55rem solid transparent;
+  border-left:.8rem solid currentcolor;
+  border-right:0;
+}
+
+/* Sabrı azalan müşteri */
+.ticket.hurry { border-color:#b3202c; background:#fff0ec }
+.ticket.hurry progress { accent-color:#b3202c }
+.ticket.hurry strong { color:#a01522; display:inline-block }
+
+.coin {
+  position:fixed;
+  z-index:20;
+  width:22px;
+  height:22px;
+  margin:-11px;
+  background:#ffd54a;
+  border:3px solid #b57a12;
+  border-radius:50%;
+  pointer-events:none;
+}
+
+@media (max-width:768px) {
+  .cafe .restaurant { height:138px }
+  .cafe .restaurant button.visitor { height:52% }
+}
+@media (max-width:620px) {
+  .pantry button { font-size:.85rem }
+  .desk section > .next::before { display:none } /* Dar düğmede ok yazıya değer. */
+  .ticket.hurry strong { justify-self:start; transform-origin:left }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .next::after { animation:ring .7s ease-in-out infinite alternate }
+  .desk section > .next::before { animation:nudge .45s ease-in-out infinite alternate }
+  .ticket { animation:ticket-in .35s ease-out }
+  .ticket.hurry strong { animation:hurry .4s ease-in-out infinite alternate }
+}
+@keyframes ring { to { opacity:.25; transform:scale(1.02) } }
+@keyframes nudge { to { transform:translateX(6px) } }
+@keyframes ticket-in { from { opacity:0; transform:translateX(40px) } }
+@keyframes hurry { to { transform:scale(1.18) } }

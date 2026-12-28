@@ -6,7 +6,32 @@ import { sound } from "./sounds.js";
 const button = (text, onclick, props = {}) => h("button", { type: "button", onclick, ...props }, text);
 const seconds = (ms) => Math.max(0, Math.ceil(ms / 1000));
 const RESULT_MS = 2500; // Son servisin sonucu fişten önce bu kadar ekranda kalır.
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+/** Kısa ve tek seferlik hareket. Hareket azaltma açıksa oynatılmaz. */
+const play = (node, frames, options) => calm.matches ? null : node?.animate(frames, options);
 const count = (items, code) => items.filter(item => item === code).length;
+
+/** Kazanılan para kovadan kasaya uçar. */
+function payday(cup) {
+  const till = document.querySelector("#till");
+  if (calm.matches || !cup || !till) return;
+  const from = cup.getBoundingClientRect();
+  const to = till.getBoundingClientRect();
+  for (let i = 0; i < 6; i++) {
+    const coin = h("i", { class: "coin", "aria-hidden": "true" });
+    coin.style.left = from.left + from.width * (i + 1) / 7 + "px";
+    coin.style.top = from.top + from.height / 2 + "px";
+    document.body.append(coin);
+    const x = to.left + to.width / 2 - Number.parseFloat(coin.style.left);
+    const y = to.top + to.height / 2 - Number.parseFloat(coin.style.top);
+    play(coin, [
+      { transform: "none" },
+      { transform: "translateY(-45px)", offset: 0.3 },
+      { transform: `translate(${x}px, ${y}px) scale(.6)` },
+    ], { duration: 600, delay: i * 50, easing: "ease-in", fill: "backwards" }).onfinish = () => coin.remove();
+  }
+  play(till, [{ transform: "none" }, { transform: "scale(1.25)" }, { transform: "none" }], { duration: 300, delay: 600 });
+}
 
 export function openCafe(root, { state, catalog, onChange, onDayOver, onError }) {
   const { day, upgrades } = state;
@@ -17,6 +42,8 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   const stations = Array.from({ length: machines }, emptyStation);
   let station = stations[0];
   let updateTarget = () => {};
+  let controls = null; // Tezgâhtaki güncel düğmeler, her çizimde yenilenir.
+  let marked = null; // Sıradaki adım olarak parlayan düğme.
   const tabs = stations.map((item, index) => button("", () => {
     if (pending || station === item) return;
     station = item;
@@ -38,7 +65,10 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   function tell(text, error = false) {
     message.textContent = text;
     message.classList.toggle("warning", error);
-    if (error) sound("oops");
+    if (error) {
+      sound("oops");
+      play(message, [0, -7, 7, -4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 300 });
+    }
   }
 
   const tickets = day.orders.map((order, index) => {
@@ -146,6 +176,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       if (result.accepted) {
         sound("win");
         sound("cash", 0.5);
+        payday(desk.querySelector(".cup"));
         const gain = h("span", { class:"profit" }, "+" + result.payment + " ₺ · " + result.tip + " ₺ bahşiş");
         document.body.append(gain);
         setTimeout(() => gain.remove(), 1800);
@@ -206,6 +237,53 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     const action = stage === "burnt" ? "Yanığı çıkar" : "Waffle’ı al";
     return { ms, stage, text: status + " · " + (ms / 1000).toFixed(1) + " sn", action };
   }
+  /** Oyuncunun sırada basması gereken tek düğmeyi bulur, beklemek gerekiyorsa null döner. */
+  function nextStep(time) {
+    if (pending || !controls) return null;
+    const t = station;
+    const isDone = item => item.baking !== null && bakeStage(time - item.baking) === "done";
+    if (t.baking !== null && bakeStage(time - t.baking) !== "raw") return controls.bake;
+    const other = stations.findIndex(item => item !== t && isDone(item));
+    if (other >= 0) return tabs[other];
+    if (t.baking === null && t.baked === null) return controls.bake;
+    return selected ? nextForOrder(t, selected.order) : null;
+  }
+
+  /** Kovayı siparişle karşılaştırır: eklenebilecek ilk malzeme, stokta olmayanlar ve fazlalar. */
+  function compare(t, order) {
+    const result = { first: null, lacking: 0, extra: 0 };
+    for (const code of Object.keys(INGREDIENTS)) {
+      const missing = count(order.ingredients, code) - count(t.layers, code);
+      const usable = Math.min(missing, available(code));
+      if (missing < 0) result.extra -= missing;
+      else result.lacking += missing - Math.max(0, usable);
+      if (usable > 0) result.first ??= code;
+    }
+    // Sunucu yarıdan fazlası hatalı kovayı kabul etmez.
+    result.hopeless = result.lacking * 2 > order.ingredients.length;
+    return result;
+  }
+
+  function nextForOrder(t, order) {
+    const size = order.bucket_size;
+    const { first, lacking, extra, hopeless } = compare(t, order);
+    if (hopeless) return null;
+    if (t.size !== size) {
+      return t.layers.length > catalog.capacity[size] ? controls.undo : controls.sizes[size];
+    }
+    if (extra > lacking) return controls.undo; // Stokta olmayanın yerine konan malzeme ek hata sayılmaz.
+    if (first) return controls.ingredients.find(item => item.dataset.code === first);
+    return t.baked !== null && t.layers.length ? controls.send : null;
+  }
+
+  function markNext(time) {
+    const next = nextStep(time);
+    if (next === marked) return;
+    marked?.classList.remove("next");
+    next?.classList.add("next");
+    marked = next;
+  }
+
   function makeCup(t, fresh) {
     const base = h("div", { class:"waffle-pieces", "aria-hidden":"true" },
       [1,2,3,4].map(() => h("i")));
@@ -255,6 +333,8 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       scene.machine.title = action;
       dial.style.setProperty("--pos", Math.min(100, 100 * ms / (limit + 1500)) + "%");
       bake.textContent = action;
+      bake.dataset.stage = t.baked === null ? stage : "taken";
+      markNext(time);
     };
 
     const sizes = Object.keys(BUCKETS).map(code => button(
@@ -282,18 +362,25 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     const send = button(pending ? "Gönderiliyor…" : "Servis et", () => serve(selected), { class:"primary" });
     updateTarget = () => {
       const recipient = selected ? "#" + (selected.index + 1) : "Müşteri bekleniyor";
-      caption.textContent = recipient + " · " + (t.size ? BUCKETS[t.size] + " · " + t.layers.length + "/" + catalog.capacity[t.size] : "Kova seç");
+      const short = selected && compare(t, selected.order).hopeless;
+      caption.textContent = short ? recipient + " · Bu sipariş için malzeme yetmiyor" : recipient + " · " + (t.size ? BUCKETS[t.size] + " · " + t.layers.length + "/" + catalog.capacity[t.size] : "Kova seç");
       send.disabled = !selected || pending;
+      send.classList.toggle("idle", !t.size || !t.layers.length || t.baked === null);
       for (const item of ingredients) {
         const code = item.dataset.code;
         item.classList.toggle("needed", count(selected?.order.ingredients ?? [], code) > count(t.layers, code));
       }
     };
     updateTarget();
+    const undo = button("Son katı çıkar", () => { t.layers.pop(); tell(""); draw(); }, { disabled: !t.layers.length });
+    controls = {
+      bake, ingredients, undo, send,
+      sizes: Object.fromEntries(Object.keys(BUCKETS).map((code, i) => [code, sizes[i]])),
+    };
     const delivery = h("section", {}, h("h2", {}, "3 · Servis et"),
       caption, layers,
       h("div", {class:"cup-actions"},
-        button("Son katı çıkar", () => { t.layers.pop(); tell(""); draw(); }, { disabled: !t.layers.length }),
+        undo,
         button("Çöpe at", discard, { class:"trash", disabled: !t.size && t.baking === null && t.baked === null })),
       send);
     desk.append(oven, pantry, delivery);
@@ -306,6 +393,10 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       if (item.baking !== null && display.stage === "done" && item.rung !== item.baking) {
         item.rung = item.baking; // Her waffle için çan bir kez çalar.
         sound("ready");
+        if (item === station) {
+          play(desk.querySelector(".iron"),
+            [0, -14, 0, -6, 0].map(y => ({ transform: `translateY(${y}px)` })), { duration: 500 });
+        }
       }
       const status = item.baked === null && display.stage === "done" ? "Makineden al!" : display.text;
       tabs[i].textContent = (i + 1) + ". makine · " + status;
@@ -318,6 +409,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       if (!active) continue;
       t.time.textContent = seconds(t.end - time) + " sn";
       t.patience.value = (t.end - time) / (t.end - t.start);
+      t.card.classList.toggle("hurry", t.patience.value < 0.25);
       if (t.patience.value < 0.25 && !t.hurried) {
         t.hurried = true;
         sound("hurry");

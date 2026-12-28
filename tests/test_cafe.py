@@ -142,6 +142,7 @@ def test_upgrade_effects(cafe, clock):
     advance(cafe, clock, 2)
     assert cafe.locator(".stations button").filter(has_text="Makineden al!").count() == 2
     cafe.get_by_text("Çöpe at").click()
+    assert "1. makine" in cafe.locator(".next").inner_text()
     assert "1/2 makine dolu" in cafe.locator(".desk").inner_text()
     cafe.locator(".stations button").first.click()
     assert "Tam pişmiş" in cafe.locator(".desk").inner_text()
@@ -459,3 +460,79 @@ def test_missing_save_can_be_replaced(cafe):
     cafe.get_by_text("Kaydı sil").click()
     cafe.wait_for_function("document.querySelectorAll('.save-list .free').length === 3")
     new_game(cafe, 0, "Baştan")
+
+
+def test_next_step_leads_through_order(cafe, clock):
+    """Yalnızca parlayan düğmelere basan oyuncu siparişi doğru teslim eder."""
+    start(cafe, clock)
+    step = cafe.locator(".next")
+    pw.expect(step).to_have_text("Pişirmeye başla")
+    order = cafe.locator(".ticket:visible").first
+    layers = order.locator(".recipe .ingredient-icon").count()
+    size = order.locator(".ticket-title").inner_text().split(" · ")[1].split()[0]
+    step.click()
+    pw.expect(step).to_contain_text(size)
+    assert cafe.locator(".desk .primary.idle").count() == 1
+    step.click()
+    for _ in range(layers):
+        assert "needed" in step.get_attribute("class")
+        step.click()
+    assert step.count() == 0  # Waffle pişerken yapılacak iş yok.
+    advance(cafe, clock, 5)
+    pw.expect(step).to_have_text("Waffle’ı al")
+    step.click()
+    pw.expect(step).to_have_text("Servis et")
+    assert cafe.locator(".desk .primary.idle").count() == 0
+    step.click()
+    cafe.get_by_text("Servis tamam!", exact=False).wait_for()
+    assert "103 ₺" not in cafe.locator("#till").inner_text()
+
+
+def test_next_step_fixes_wrong_layer(cafe, clock):
+    """Dolu kovadaki yanlış malzeme, eksik olana yer açmak için çıkarılır."""
+    start(cafe, clock)
+    step = cafe.locator(".next")
+    step.click()
+    step.click()
+    wrong = cafe.locator(".pantry button:not(.needed)").first
+    wrong.click()
+    cafe.locator(".pantry .needed").first.click()
+    for left in (1, 0):  # Yanlış malzeme altta kaldığı için iki kat çıkar.
+        pw.expect(step).to_have_text("Son katı çıkar")
+        step.click()
+        pw.expect(cafe.locator(".cup .slice")).to_have_count(left)
+    assert "needed" in step.get_attribute("class")
+
+
+def test_next_step_stops_without_stock(cafe, clock):
+    """Kabul edilmeyecek kadar eksik kova için Servis et parlamaz, nedeni yazar."""
+    cafe.locator(".counter .stepper button:last-child").first.click()
+    cafe.locator(".checkout .primary").click()
+    cafe.locator(".cafe").wait_for()
+    advance(cafe, clock, 3)
+    cafe.locator(".next").click()
+    pw.expect(cafe.locator(".desk")).to_contain_text("malzeme yetmiyor")
+    assert cafe.locator(".next").count() == 0
+
+
+def test_desk_does_not_jump(cafe, clock):
+    """Müşteri gelince tezgâh yerinden oynamaz."""
+    cafe.get_by_text("Hepsinden birer tane ekle").click()
+    cafe.locator(".checkout .primary").click()
+    cafe.locator(".cafe .waiting").wait_for()
+    before = cafe.locator(".desk").bounding_box()["y"]
+    advance(cafe, clock, 3)
+    cafe.locator(".ticket:visible").first.wait_for()
+    assert abs(cafe.locator(".desk").bounding_box()["y"] - before) <= 3
+
+
+def test_reduced_motion_keeps_still(cafe, clock):
+    """Hareket azaltma açıkken halka görünür ama hiçbir şey oynamaz."""
+    cafe.emulate_media(reduced_motion="reduce")
+    start(cafe, clock)
+    ring = "getComputedStyle(document.querySelector('.next'), '::after')"
+    assert cafe.evaluate(ring + ".borderTopStyle") == "solid"
+    cafe.get_by_text("Servis et", exact=True).click()
+    pw.expect(cafe.locator(".feedback.warning")).to_be_visible()
+    running = "document.getAnimations().filter(a => a.playState === 'running').length"
+    assert cafe.evaluate(running) == 0

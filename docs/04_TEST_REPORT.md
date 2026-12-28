@@ -21,6 +21,7 @@
 - **Kontroller:** Sürükleyerek malzeme ekleme ve servis, 390 piksel genişlikte dokunarak oynama, yatay taşma olmaması, sepet sıfırlama düğmeleri.
 - **Geliştirmeler:** Uzayan sabır, iki makinenin aynı anda çalışması, hızlı pişirme. Bu testte oyuncunun parası 700 ₺ olarak ayarlanır.
 - **Kayıtlar:** Üç oyunun birbirine karışmaması, silmeden önce onay, açık günden çıkış uyarısı, eski sürümdeki oyunun korunması, sunucuda bulunamayan kayıt.
+- **Yönlendirme:** Yalnızca parlayan düğmelerle doğru servis, yanlış malzemenin çıkarılması, stok yetmeyince durması, tezgâhın yerinden oynamaması, hareket azaltma ayarı.
 - **Açılış ve sesler:** Yarım oyunun sürmesi, açık günde doğrudan tezgâha dönüş, sunucu uyanırken bekleme. Çan ve tik tak seslerinin birer kez çalması, ses ayarlarının hatırlanması.
 
 ## Çalıştırma Komutları
@@ -36,7 +37,7 @@ DATABASE_URL=postgresql://waffle@localhost:5433/waffle pytest -v
 
 ## Test Sonuçları
 
-Son çalıştırma: 28 Aralık 2026
+Son çalıştırma: 29 Aralık 2026
 
 | Dosya | Test | Yerelde geçen | CI'da geçen |
 | :--- | :---: | :---: | :---: |
@@ -45,8 +46,8 @@ Son çalıştırma: 28 Aralık 2026
 | `tests/test_game.py` | 34 | 34 | 34 |
 | `tests/test_health.py` | 3 | 3 | 3 |
 | `tests/test_web.py` | 5 | 5 | 5 |
-| `tests/test_cafe.py` | 19 | 19 | Atlanır |
-| **Toplam** | **100** | **100** | **81** |
+| `tests/test_cafe.py` | 24 | 24 | Atlanır |
+| **Toplam** | **105** | **105** | **81** |
 
 Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı testleri orada atlanır ve yalnızca yerelde çalışır. Sayılar [28 Aralık tarihli `main` koşusuyla](https://github.com/EGF09/kova-kova-waffle/actions/runs/52344126720) karşılaştırıldı. Güncel koşular [Actions sayfasındadır](https://github.com/EGF09/kova-kova-waffle/actions).
 
@@ -64,6 +65,7 @@ Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı test
 | 28 Aralık | Canlı | Betikle 5 gün, gerçek saatle | 35 müşterinin 34'üne servis yapıldı. Uzun boşluklar, ilk gün yetersiz malzeme ve eksik kovaya tam ücret görüldü |
 | 28 Aralık | Yerel | Düzeltmeden sonra betikle 5 gün masaüstü, 2 gün telefon boyutu | 46 müşterinin hepsine servis yapıldı. 3. gün 123 saniyeden 34 saniyeye indi |
 | 28 Aralık | Canlı | Son sürümde açılış, liderlik tablosu, alışveriş, pişirme ve sayfa yenileme | Tarayıcıda ve sunucuda hata görülmedi |
+| 29 Aralık | Yerel | Betikle bir gün, yalnızca parlayan düğmelere basarak | 5 müşterinin 4'ü memnun ayrıldı. Beşincinin siparişine malzeme kalmamıştı, oyun bunu yazdı |
 
 ## Bilinen Kısıtlar
 
