@@ -17,6 +17,7 @@ from src.game.catalog import (
 
 MAX_WAITING_CUSTOMERS = 3
 MAX_TIP_RATE = 0.3
+NEXT_CUSTOMER_DELAY = 2.0  # bekleyen kalmayınca sıradaki müşterinin geliş süresi, saniye
 
 
 class RuleError(Exception):
@@ -42,13 +43,19 @@ class ServeResult:
     tip: int
 
 
+def arrival_gap(day_number: int) -> float:
+    """İki müşteri arasındaki en kısa süre. Günler ilerledikçe kısalır."""
+    return 7.0 - day_number
+
+
 def generate_orders(day_number: int, upgrades: Collection[str], rng: Random) -> list[PlannedOrder]:
     """Günler ilerledikçe müşteri sayısı artar, sabır azalır."""
-    patience = 48 - 3 * day_number
+    patience = 48 - 5 * day_number
     if Upgrade.PATIENT_CUSTOMERS in upgrades:
         patience *= 1.5
     extras = [item for item in Ingredient if item not in SAUCES]
 
+    gap = arrival_gap(day_number)
     orders: list[PlannedOrder] = []
     arrival = 2.0
     for index in range(4 + day_number):
@@ -58,8 +65,30 @@ def generate_orders(day_number: int, upgrades: Collection[str], rng: Random) -> 
         size = rng.randint(CAPACITY[bucket] - 1, CAPACITY[bucket])
         ingredients = [rng.choice(SAUCES), *rng.sample(extras, size - 1)]
         orders.append(PlannedOrder(bucket, ingredients, arrival, arrival + patience))
-        arrival += rng.uniform(6, 12)
+        arrival += rng.uniform(gap, gap + 6)
     return orders
+
+
+def pull_forward(
+    day_number: int, waiting: Sequence[float], upcoming: Sequence[tuple[float, float]]
+) -> list[tuple[float, float]]:
+    """Bir müşteri ayrılınca sıradakileri öne çeker, hiçbirini geciktirmez.
+
+    waiting: bekleyenlerin sabrının bitmesine kalan süreler.
+    upcoming: gelecek müşterilerin (geliş, bitiş) süreleri. Hepsi şu andan itibaren saniyedir.
+    """
+    gap = arrival_gap(day_number)
+    earliest = gap if waiting else NEXT_CUSTOMER_DELAY
+    leaving = sorted(waiting)
+    moved: list[tuple[float, float]] = []
+    for arrives, expires in upcoming:
+        if len(leaving) >= MAX_WAITING_CUSTOMERS:
+            earliest = max(earliest, leaving[-MAX_WAITING_CUSTOMERS])
+        arrival = min(arrives, earliest)
+        moved.append((arrival, arrival + expires - arrives))
+        leaving = sorted([*leaving, moved[-1][1]])
+        earliest = arrival + gap
+    return moved
 
 
 def bake_range_ms(upgrades: Collection[str]) -> tuple[int, int]:
@@ -110,8 +139,9 @@ def evaluate(
     if mistakes * 2 > len(wanted):
         return ServeResult(False, mistakes, 0, 0)
 
-    payment = BUCKET_PRICES[wanted_bucket]
+    price = BUCKET_PRICES[wanted_bucket]
+    payment = round(price * (1 - mistakes / len(wanted)))
     tip_share = max(0, 2 - mistakes) / 2
     return ServeResult(
-        True, mistakes, payment, round(payment * MAX_TIP_RATE * patience_left * tip_share)
+        True, mistakes, payment, round(price * MAX_TIP_RATE * patience_left * tip_share)
     )

@@ -78,6 +78,8 @@ summary::-webkit-details-marker { display:none }
   width:min(90%,145px); margin:auto; padding:10px; border:6px solid #ad2a40;
   position:relative; background:#483b34; border-radius:28%; perspective:400px;
 }
+/* Açık kapak yukarı taşar, bölüm başlığına yer bırakılır. */
+.desk section > button.iron:first-of-type { margin-top:1.7rem }
 .desk button.iron:hover:enabled { background:#362625; border-color:#e74958 }
 .iron .lid {
   position:absolute; inset:-4px; background:linear-gradient(#ff9298,#c93651);

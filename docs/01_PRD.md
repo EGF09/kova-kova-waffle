@@ -24,7 +24,7 @@ Kurulum yapmadan tarayıcıda oynamak isteyen, kısa turları ve zaman yönetimi
 1. **Giriş ve hazırlık.** Oyuncu takma adla yeni bir oyun başlatır. Her gün başlamadan önce bütçesiyle malzeme ve geliştirme alabilir. Sunucu hazır olana kadar “Kafe açılıyor…” ekranı görünür ve oyun süresi işlemez.
 2. **Siparişler.** Aynı anda en fazla üç müşteri bekler. Her kartta istenen kova boyu, malzemeler ve sabır çubuğu görünür. Sabrı tükenen müşteriye servis yapılamaz.
 3. **Pişirme ve doldurma.** Gösterge çiğ, tam pişmiş ve yanık durumlarını gösterir. Oyuncu küçük, orta veya büyük kovaya sırasıyla en fazla 3, 5 veya 7 malzeme ekleyebilir.
-4. **Servis.** Çiğ veya yanık waffle, kapasite aşımı ve yetersiz stok durumunda oyun nedeni gösterir. Sipariş, süre kaldığı sürece düzeltilebilir. Eksik veya yanlış malzeme bahşişi düşürür. Siparişten çok farklı bir kovayı müşteri reddeder. Bu durumda malzemeler harcanır, oyuncu para kazanmaz ve sipariş kapanır.
+4. **Servis.** Çiğ veya yanık waffle, kapasite aşımı ve yetersiz stok durumunda oyun nedeni gösterir. Sipariş, süre kaldığı sürece düzeltilebilir. Eksik veya yanlış malzeme ücreti ve bahşişi düşürür. Siparişten çok farklı bir kovayı müşteri reddeder. Bu durumda malzemeler harcanır, oyuncu para kazanmaz ve sipariş kapanır.
 5. **Gün sonu.** Süre dolduğunda veya açık sipariş kalmadığında gün biter. Özet ekranı kazancı, mutlu müşteri sayısını ve kaçan müşteri sayısını gösterir.
 6. **Sıralama.** Beş günü tamamlayan oyunlar toplam kazanca göre sıralanır. Alışveriş için harcanan para eldeki bakiyeyi azaltır. Sıralamada sunucunun hesapladığı toplam kazanç kullanılır.
 

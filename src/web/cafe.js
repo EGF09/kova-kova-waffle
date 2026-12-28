@@ -5,6 +5,7 @@ import { sound } from "./sounds.js";
 
 const button = (text, onclick, props = {}) => h("button", { type: "button", onclick, ...props }, text);
 const seconds = (ms) => Math.max(0, Math.ceil(ms / 1000));
+const RESULT_MS = 2500; // Son servisin sonucu fişten önce bu kadar ekranda kalır.
 const count = (items, code) => items.filter(item => item === code).length;
 
 export function openCafe(root, { state, catalog, onChange, onDayOver, onError }) {
@@ -25,6 +26,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   }, { "aria-label": (index + 1) + ". makineyi seç" }));
   let selected = null;
   let pending = false;
+  let resultUntil = 0;
   let stopped = false;
   const queue = h("div", { class: "queue" });
   const scene = restaurant(cook);
@@ -138,6 +140,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       });
       if (stopped) return;
       customer.order.status = result.accepted ? "served" : "rejected";
+      resultUntil = now() + RESULT_MS;
       Object.assign(t, emptyStation());
       onChange(result.money);
       if (result.accepted) {
@@ -172,8 +175,13 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       if (updated.day.day_number !== day.day_number) return location.reload();
       state.stock = updated.stock;
       onChange(updated.money);
+      // Servis sıradaki müşterileri öne çekebilir, süreler sunucudan yenilenir.
+      day.ends_at = updated.day.ends_at;
       for (const t of tickets) {
-        t.order.status = updated.day.orders.find(o => o.id === t.order.id).status;
+        const order = updated.day.orders.find(o => o.id === t.order.id);
+        t.order.status = order.status;
+        t.start = Date.parse(order.arrives_at);
+        t.end = Date.parse(order.expires_at);
       }
     } catch (error) {
       if (error.status === 401) return onError(error);
@@ -317,6 +325,11 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     const active = tickets.filter(t => !t.card.hidden);
     if (!active.length && tickets.every(t => t.order.status !== "open" || time >= t.end)) {
       scene.update([], null);
+      if (time < resultUntil) {
+        waiting.hidden = false;
+        waiting.textContent = "Son müşteri de ayrıldı, fiş hazırlanıyor…";
+        return;
+      }
       close();
       onDayOver();
       return;

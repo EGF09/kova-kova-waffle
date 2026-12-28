@@ -285,8 +285,20 @@ input {
   padding: 0;
   font-size: 1.3rem;
 }
-.quiet {
+.cart-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   place-self: end start;
+}
+.group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.group-title .reset {
+  font-size: .9rem;
 }
 .upgrades li {
   display: grid;
