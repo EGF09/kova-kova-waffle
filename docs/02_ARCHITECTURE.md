@@ -56,6 +56,8 @@ sequenceDiagram
     A->>K: Süre, pişme, kapasite, stok ve uyum kontrolü
     alt Kurala uygun
         A->>D: Stok düş, parayı ekle, siparişi kapat
+        A->>K: Sıradaki müşterileri öne çek
+        A->>D: Yeni geliş ve bitiş zamanlarını kaydet
         A-->>W: Kazanç ve bahşiş
     else Kurala aykırı
         A-->>W: Hata kodu ve açıklama
@@ -134,6 +136,8 @@ Oyuncu oluşturulunca rastgele bir anahtar verilir. Sıralama, katalog, sağlık
 
 Gün, süresi dolunca veya açık sipariş kalmayınca biter. Bunun için ayrı bir istek yoktur.
 
+Her servisten sonra `pull_forward` gelecek müşterileri öne çeker. Hiçbir müşteri gecikmez, sabır süresi değişmez ve aynı anda en fazla 3 müşteri bekler. Ekran yeni zamanları servisten sonraki `GET /api/state` yanıtından alır.
+
 ### Servis isteği
 
 ```json
@@ -183,14 +187,17 @@ Sayılar `src/game/` içindedir, zorluk ayarında değişebilir.
 
 | Konu | Değer |
 | :--- | :--- |
-| Başlangıç parası | 100 |
+| Başlangıç parası | 140 |
 | Kova ücreti | Küçük 30, orta 50, büyük 70 |
 | Pişme aralığı | 4-7 saniye, `fast_machine` ile 2-5 saniye |
 | Müşteri sayısı | 1. gün 5, her gün bir fazla. Aynı anda en fazla 3 müşteri bekler. |
-| Sabır | 1. gün 45 saniye, her gün 3 saniye az. `patient_customers` ile 1,5 katı. |
+| Müşteri aralığı | 1. gün en az 6 saniye, her gün 1 saniye az. |
+| Erken gelen müşteri | Müşteri ayrılınca bekleyen kalmadıysa sıradaki 2 saniye sonra, kaldıysa günün en kısa aralığı kadar sonra gelir. |
+| Sabır | 1. gün 43 saniye, her gün 5 saniye az. `patient_customers` ile 1,5 katı. |
 | Hata sayısı | Eksik ve fazla malzemeden büyük olanı, kova boyu yanlışsa bir fazlası |
 | Ret | Hata sayısı istenen malzemenin yarısını geçerse müşteri kovayı almaz |
-| Bahşiş | En fazla ücretin %30'u. Kalan sabırla azalır, bir hatada yarıya, iki hatada sıfıra iner. |
+| Ücret | Her hata, kova ücretini istenen malzeme sayısına bölünen payı kadar düşürür. 7 malzemede 3 hata: 70 yerine 40. |
+| Bahşiş | En fazla tam ücretin %30'u. Kalan sabırla azalır, bir hatada yarıya, iki hatada sıfıra iner. |
 
 `second_machine` yalnızca ekranda ikinci bir pişirme yeri açar, sunucu kurallarını değiştirmez.
 

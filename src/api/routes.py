@@ -107,6 +107,29 @@ def _upgrades(db: Session, player: Player) -> list[str]:
     )
 
 
+def _invite_next(db: Session, day: GameDay, now: datetime) -> None:
+    """Müşteri ayrılınca sıradakileri öne çeker, günün bitişini de buna göre günceller."""
+    orders = list(
+        db.scalars(select(Order).where(Order.game_day_id == day.id).order_by(Order.arrives_at))
+    )
+
+    def left(moment: datetime) -> float:
+        return (moment - now).total_seconds()
+
+    waiting = [
+        left(order.expires_at)
+        for order in orders
+        if order.status == "open" and order.arrives_at <= now < order.expires_at
+    ]
+    upcoming = [order for order in orders if order.status == "open" and order.arrives_at > now]
+    planned = [(left(order.arrives_at), left(order.expires_at)) for order in upcoming]
+    moved = rules.pull_forward(day.day_number, waiting, planned)
+    for order, (arrives, expires) in zip(upcoming, moved, strict=True):
+        order.arrives_at = now + timedelta(seconds=arrives)
+        order.expires_at = now + timedelta(seconds=expires)
+    day.ends_at = max(order.expires_at for order in orders)
+
+
 def _state(db: Session, player: Player, now: datetime) -> StateOut:
     stock = db.scalars(select(Stock).where(Stock.player_id == player.id))
     day = _last_day(db, player)
@@ -222,13 +245,13 @@ def start_day(player: LockedPlayer, db: Db, now: Now) -> StateOut:
 @router.post("/orders/{order_id}/serve")
 def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now: Now) -> ServeOut:
     row = db.execute(
-        select(Order, GameDay.started_at)
+        select(Order, GameDay)
         .join(GameDay, GameDay.id == Order.game_day_id)
         .where(Order.id == order_id, GameDay.player_id == player.id)
     ).one_or_none()
     if row is None:
         raise ApiError(404, "ORDER_NOT_FOUND", "Sipariş bulunamadı.")
-    order, day_started_at = row
+    order, day = row
     if order.status != "open":
         raise ApiError(409, "ORDER_CLOSED", "Bu sipariş daha önce kapandı.")
     timing = rules.timing_error(
@@ -240,7 +263,7 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
             "Müşteri henüz gelmedi." if timing == "ORDER_NOT_ARRIVED" else "Müşterinin sabrı bitti."
         )
         raise ApiError(409, timing, message)
-    if timedelta(milliseconds=body.baked_ms) > now - day_started_at:
+    if timedelta(milliseconds=body.baked_ms) > now - day.started_at:
         raise ApiError(422, "INVALID_BAKE_TIME", "Pişirme gün başlamadan önce başlayamaz.")
     rules.check_capacity(body.bucket_size, body.ingredients)
     rules.check_waffle(body.baked_ms, _upgrades(db, player))
@@ -266,6 +289,7 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
     order.payment, order.tip, order.served_at = result.payment, result.tip, now
     player.money += result.payment + result.tip
     player.total_earned += result.payment + result.tip
+    _invite_next(db, day, now)
     db.commit()
     return ServeOut(
         accepted=result.accepted,

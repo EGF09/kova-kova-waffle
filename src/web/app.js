@@ -184,6 +184,21 @@ function showShop(state) {
     refresh();
   }
 
+  /** Sepetteki adetleri sıfırlar. Satın alınmış stok değişmez. */
+  function resetButton(text, label, codes) {
+    const button = h("button", {
+      type: "button",
+      class: "reset",
+      "aria-label": label,
+      onclick: () => {
+        for (const code of codes) cart[code] = 0;
+        refresh();
+      },
+    }, text);
+    updates.push(() => { button.disabled = codes.every((code) => cart[code] === 0); });
+    return button;
+  }
+
   function ingredientRow(code) {
     const name = INGREDIENTS[code];
     const owned = h("span", { class: "owned" });
@@ -238,7 +253,6 @@ function showShop(state) {
     "button",
     {
       type: "button",
-      class: "quiet",
       onclick: () => {
         for (const code of Object.keys(cart)) cart[code] += 1;
         refresh();
@@ -281,8 +295,10 @@ function showShop(state) {
     h(
       "section",
       { class: "counter", "aria-label": "Malzemeler" },
-      GROUPS.map(([title, codes]) => h("div", {}, h("h2", {}, title), h("ul", {}, codes.map(ingredientRow)))),
-      oneOfEach,
+      GROUPS.map(([title, codes]) => h("div", {},
+        h("div", { class: "group-title" }, h("h2", {}, title), resetButton("Sıfırla", `${title}: sepeti sıfırla`, codes)),
+        h("ul", {}, codes.map(ingredientRow)))),
+      h("div", { class: "cart-tools" }, oneOfEach, resetButton("Hepsini sıfırla", "Bütün sepeti sıfırla", Object.keys(cart))),
     ),
     h("section", { class: "upgrades" }, h("h2", {}, "Büfeyi geliştir"), h("ul", {}, Object.entries(UPGRADES).map(upgradeRow))),
     h("div", { class: "checkout" }, summary, buy, start),

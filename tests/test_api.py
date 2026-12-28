@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from threading import Barrier
 
 import pytest
@@ -18,7 +19,7 @@ def assert_error(response, status, code):
 def test_new_player_starts_with_money_and_empty_stock(game):
     state = game.state()
 
-    assert state["money"] == 100
+    assert state["money"] == 140
     assert set(state["stock"].values()) == {0}
     assert len(state["stock"]) == 10
     assert state["day"] is None
@@ -44,15 +45,15 @@ def test_token_is_required(client, headers):
 def test_buying_stock_spends_money(game):
     response = game.post("/stock/purchases", {"ingredient": "strawberry", "quantity": 5})
 
-    assert response.json()["money"] == 80
+    assert response.json()["money"] == 120
     assert response.json()["stock"]["strawberry"] == 5
 
 
 def test_stock_needs_enough_money(game):
-    response = game.post("/stock/purchases", {"ingredient": "pistachio", "quantity": 17})
+    response = game.post("/stock/purchases", {"ingredient": "pistachio", "quantity": 24})
 
     assert_error(response, 409, "NOT_ENOUGH_MONEY")
-    assert game.state()["money"] == 100
+    assert game.state()["money"] == 140
     assert game.state()["stock"]["pistachio"] == 0
 
 
@@ -71,7 +72,8 @@ def test_upgrade_needs_enough_money(game):
 
 def earn(game, amount):
     """Kusursuz servis yaparak istenen paraya ulaşır, günü bitirir."""
-    for order in game.start_day():
+    for index in range(len(game.start_day())):
+        order = game.state()["day"]["orders"][index]
         game.wait_for(order)
         assert game.serve(order).json()["accepted"]
     assert game.state()["money"] >= amount
@@ -105,7 +107,7 @@ def test_correct_order_earns_money_and_uses_stock(stocked):
     price = {"small": 30, "medium": 50, "large": 70}[order["bucket_size"]]
     assert result["accepted"] and result["mistakes"] == 0
     assert result["payment"] == price and result["tip"] > 0
-    assert state["money"] == 100 + price + result["tip"]
+    assert state["money"] == 140 + price + result["tip"]
     assert state["total_earned"] == price + result["tip"]
     assert all(state["stock"][item] == 49 for item in order["ingredients"])
 
@@ -117,7 +119,7 @@ def test_very_wrong_order_is_refused_by_customer(stocked):
     result = stocked.serve(order, ingredients=[]).json()
 
     assert result["accepted"] is False
-    assert stocked.state()["money"] == 100
+    assert stocked.state()["money"] == 140
     assert_error(stocked.serve(order), 409, "ORDER_CLOSED")
 
 
@@ -126,7 +128,7 @@ def test_expired_order_is_rejected(stocked):
     stocked.wait_for(order, seconds=60)
 
     assert_error(stocked.serve(order), 409, "ORDER_EXPIRED")
-    assert stocked.state()["money"] == 100
+    assert stocked.state()["money"] == 140
 
 
 def test_order_cannot_be_served_before_customer_arrives(stocked):
@@ -160,7 +162,7 @@ def test_only_one_of_simultaneous_servings_is_paid(stocked):
 
     paid = [response.json() for response in responses if response.status_code == 200]
     assert len(paid) == 1
-    assert stocked.state()["money"] == 100 + paid[0]["payment"] + paid[0]["tip"]
+    assert stocked.state()["money"] == 140 + paid[0]["payment"] + paid[0]["tip"]
 
 
 def test_missing_ingredients_cannot_be_used(game):
@@ -197,6 +199,33 @@ def test_waffle_prepared_before_arrival(stocked):
     assert response.json()["accepted"]
 
 
+def test_serving_brings_the_next_customer_early(stocked, clock):
+    first = stocked.start_day()[0]
+    stocked.wait_for(first, seconds=3)
+    before = stocked.state()["day"]
+    assert stocked.serve(first).json()["accepted"]
+    after = stocked.state()["day"]
+
+    def at(value):
+        return datetime.fromisoformat(value)
+
+    old, new = before["orders"][1], after["orders"][1]
+    assert old["id"] == new["id"]
+    assert at(new["arrives_at"]) == clock.now + timedelta(seconds=2) < at(old["arrives_at"])
+    assert at(new["expires_at"]) - at(new["arrives_at"]) == timedelta(seconds=43)
+    assert at(after["ends_at"]) == max(at(order["expires_at"]) for order in after["orders"])
+    assert at(after["ends_at"]) < at(before["ends_at"])
+
+
+def test_refused_customer_also_makes_room(stocked, clock):
+    first = stocked.start_day()[0]
+    stocked.wait_for(first, seconds=3)
+    assert stocked.serve(first, ingredients=[]).json()["accepted"] is False
+
+    arrival = datetime.fromisoformat(stocked.state()["day"]["orders"][1]["arrives_at"])
+    assert arrival == clock.now + timedelta(seconds=2)
+
+
 def test_other_players_order_is_not_found(stocked, client, clock):
     order = stocked.start_day()[0]
     stocked.wait_for(order)
@@ -206,7 +235,9 @@ def test_other_players_order_is_not_found(stocked, client, clock):
 
 def play_all_days(game, serve_count):
     for _ in range(5):
-        for order in game.start_day()[:serve_count]:
+        game.start_day()
+        for index in range(serve_count):
+            order = game.state()["day"]["orders"][index]
             game.wait_for(order)
             assert game.serve(order).status_code == 200
         game.finish_day()

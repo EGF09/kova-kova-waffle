@@ -46,13 +46,14 @@ def test_bake_limits(upgrades, start, end):
 def test_match_and_tip(given, bucket, mistakes, tip):
     result = rules.evaluate(Bucket.SMALL, LAYERS, bucket, given, 1)
     accepted = mistakes < 2
-    assert result == rules.ServeResult(accepted, mistakes, 30 if accepted else 0, tip)
+    payment = {0: 30, 1: 20}.get(mistakes, 0)
+    assert result == rules.ServeResult(accepted, mistakes, payment, tip)
 
 
-def test_half_missing_is_accepted_without_tip():
+def test_half_missing_is_accepted_for_half_price():
     wanted = (*LAYERS, "kiwi")
     assert rules.evaluate(Bucket.MEDIUM, wanted, Bucket.MEDIUM, LAYERS[:2], 1) == rules.ServeResult(
-        True, 2, 50, 0
+        True, 2, 25, 0
     )
 
 
@@ -88,11 +89,40 @@ def test_generated_orders(day):
     for index, order in enumerate(orders):
         assert len(order.ingredients) <= CAPACITY[order.bucket_size]
         assert len(set(order.ingredients).intersection(SAUCES)) == 1
-        assert order.expires_after - order.arrives_after == pytest.approx(48 - 3 * day)
+        assert order.expires_after - order.arrives_after == pytest.approx(48 - 5 * day)
         if index >= 3:
             assert order.arrives_after >= orders[index - 3].expires_after
 
 
 def test_patient_customers():
     first = rules.generate_orders(1, [Upgrade.PATIENT_CUSTOMERS], Random(1))[0]
-    assert first.expires_after - first.arrives_after == 67.5
+    assert first.expires_after - first.arrives_after == 64.5
+
+
+def test_payment_drops_with_each_missing_ingredient():
+    wanted = [*LAYERS, "strawberry", "kiwi", "blueberry", "pistachio"]
+    payments = [
+        rules.evaluate(Bucket.LARGE, wanted, Bucket.LARGE, wanted[: 7 - missing], 1).payment
+        for missing in range(4)
+    ]
+    assert payments == [70, 60, 50, 40]
+
+
+@pytest.mark.parametrize("waiting,arrival", [([], 2), ([20], 6)])
+def test_next_customer_comes_early_after_someone_leaves(waiting, arrival):
+    assert rules.pull_forward(1, waiting, [(30, 73)]) == [(arrival, arrival + 43)]
+
+
+def test_pull_forward_never_delays_a_customer():
+    assert rules.pull_forward(1, [20], [(1, 44)]) == [(1, 44)]
+
+
+def test_pull_forward_keeps_at_most_three_waiting():
+    moved = rules.pull_forward(1, [20, 30], [(40, 83), (50, 93), (60, 103)])
+    # Üçüncü yer dolunca sonraki müşteriler 20. ve 30. saniyede boşalan yeri bekler.
+    assert [arrival for arrival, _ in moved] == [6, 20, 30]
+
+
+def test_customers_come_faster_on_later_days():
+    gaps = [rules.arrival_gap(day) for day in range(1, 6)]
+    assert gaps == sorted(gaps, reverse=True) and gaps[-1] > 0

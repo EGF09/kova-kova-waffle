@@ -124,7 +124,7 @@ def test_upgrade_effects(cafe, clock):
         cafe.locator(".upgrades button").nth(i).click()
         pw.expect(cafe.locator(".upgrades button").nth(i)).to_have_text("Alındı")
     start(cafe, clock)
-    assert cafe.locator(".ticket:visible strong").first.inner_text() == "67 sn"
+    assert cafe.locator(".ticket:visible strong").first.inner_text() == "64 sn"
     advance(cafe, clock, 25)
     assert cafe.locator(".ticket:visible").count() == 3
     for i in range(2):
@@ -241,3 +241,52 @@ def test_touch_controls(cafe, clock):
     assert cafe.locator(".slice").count() == 1
     assert cafe.locator(".waffle-pieces").is_visible()
     assert cafe.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_cart_reset(cafe):
+    add_all = cafe.get_by_text("Hepsinden birer tane ekle")
+    counts = cafe.locator(".counter output")
+    toppings = cafe.get_by_role("button", name="Süslemeler: sepeti sıfırla")
+    everything = cafe.get_by_role("button", name="Bütün sepeti sıfırla")
+    assert everything.is_disabled()
+    add_all.click()
+    add_all.click()
+    toppings.click()
+    assert counts.all_inner_texts() == ["2"] * 7 + ["0"] * 3
+    assert toppings.is_disabled()
+    everything.click()
+    assert counts.all_inner_texts() == ["0"] * 10
+    assert "Kasa\n140 ₺" in cafe.locator("#till").inner_text()
+
+
+def test_oven_title_is_not_covered(cafe, clock):
+    cafe.emulate_media(reduced_motion="reduce")  # Ölçümden önce kapak hareketi bitmiş olsun.
+    start(cafe, clock)
+    cafe.locator(".bake").click()
+    advance(cafe, clock, 5)
+    for width, height in ((1440, 900), (1366, 768), (390, 844)):
+        cafe.set_viewport_size({"width": width, "height": height})
+        title = cafe.locator(".desk h2").first.bounding_box()
+        lid = cafe.locator(".iron .lid").bounding_box()
+        assert title["y"] + title["height"] <= lid["y"]
+
+
+def test_last_result_stays_before_receipt(cafe, clock):
+    start(cafe, clock)
+    last = cafe.locator('.ticket[data-ticket="4"]')
+    while not (last.is_visible() and cafe.locator(".ticket:visible").count() == 1):
+        advance(cafe, clock, 1)
+    cafe.locator(".bake").click()
+    size = last.locator(".ticket-title").inner_text().split(" · ")[1].split()[0]
+    cafe.locator(".sizes button").filter(has_text=size).click()
+    for _ in range(last.locator(".recipe .ingredient-icon").count()):
+        cafe.locator(".pantry .needed").first.click()
+    advance(cafe, clock, 5)
+    cafe.locator(".bake").click()
+    cafe.get_by_text("Servis et", exact=True).click()
+    cafe.get_by_text("Servis tamam!", exact=False).wait_for()
+    advance(cafe, clock, 1)
+    assert "Servis tamam!" in cafe.locator(".feedback").inner_text()
+    assert not cafe.locator(".receipt").count()
+    advance(cafe, clock, 3)
+    cafe.locator(".receipt").wait_for()
