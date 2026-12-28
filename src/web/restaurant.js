@@ -45,6 +45,20 @@ function speech(ticket) {
   return recipe;
 }
 
+const GOODBYE = { served: "Harika!", rejected: "Yanlış sipariş…" };
+
+/** Ayrılan müşterinin son sözünü ve yüzünü gösterir. */
+function sayGoodbye(guest, status) {
+  const accepted = status === "served";
+  guest.disabled = true;
+  guest.classList.add("leaving", "walking");
+  guest.dataset.mood = status;
+  guest.setAttribute("aria-hidden", "true");
+  guest.querySelector("b").textContent = accepted ? "♥" : "!";
+  guest.querySelector(".bubble").textContent = GOODBYE[status] ?? "Çok bekledim!";
+  if (!accepted) guest.querySelector(".mouth").setAttribute("d", "M40 65q5-6 10 0");
+}
+
 export function restaurant(onCook) {
   const chef = h("div", { class: "chef", "aria-hidden": "true" }, person(0, true));
   const room = h("div", { class: "restaurant", "aria-label": "Waffle restoranı" }, chef);
@@ -73,15 +87,7 @@ export function restaurant(onCook) {
     for (const [ticket, guest] of guests) {
       if (active.includes(ticket)) continue;
       guests.delete(ticket);
-      guest.disabled = true;
-      guest.classList.add("leaving", "walking");
-      guest.dataset.mood = ticket.order.status;
-      guest.setAttribute("aria-hidden", "true");
-      const accepted = ticket.order.status === "served";
-      guest.querySelector("b").textContent = accepted ? "♥" : "!";
-      guest.querySelector(".bubble").textContent = accepted ? "Harika!" :
-        ticket.order.status === "rejected" ? "Yanlış sipariş…" : "Çok bekledim!";
-      if (!accepted) guest.querySelector(".mouth").setAttribute("d", "M40 65q5-6 10 0");
+      sayGoodbye(guest, ticket.order.status);
       if (reduced.matches) guest.remove();
       else guest.addEventListener("animationend", event => {
         if (event.animationName === "exit-cafe") guest.remove();

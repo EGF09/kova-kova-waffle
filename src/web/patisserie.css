@@ -130,7 +130,9 @@ button.carried { width:156px; display:flex; background:#fff4bb; align-items:cent
   transform:rotate(-9deg);
 }
 .waffle-pieces i:nth-child(even) { transform:rotate(12deg) }
-.slice.fall, .waffle-pieces.fall i { animation:fall-in .42s ease-out }
+@media(prefers-reduced-motion:no-preference) {
+  .slice.fall, .waffle-pieces.fall i { animation:fall-in .42s ease-out }
+}
 @keyframes fall-in { from { opacity:.3; transform:translateY(-24px) rotate(-8deg) } 75% { transform:translateY(4px) } }
 .slice[class*="chocolate"] { --sauce:#834729; background:var(--sauce); color:white }
 .slice.white_chocolate { --sauce:#fff4cc; color:#603022 }

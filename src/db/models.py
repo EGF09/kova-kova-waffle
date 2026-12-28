@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+PLAYER_ID = "players.id"
+
 
 class Base(DeclarativeBase):
     type_annotation_map = {datetime: DateTime(timezone=True)}
@@ -28,7 +30,7 @@ class GameDay(Base):
     __table_args__ = (UniqueConstraint("player_id", "day_number"),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    player_id: Mapped[UUID] = mapped_column(ForeignKey("players.id"))
+    player_id: Mapped[UUID] = mapped_column(ForeignKey(PLAYER_ID))
     day_number: Mapped[int]
     started_at: Mapped[datetime]
     ends_at: Mapped[datetime]
@@ -56,7 +58,7 @@ class Stock(Base):
     __tablename__ = "stock"
     __table_args__ = (CheckConstraint("quantity >= 0", name="quantity_not_negative"),)
 
-    player_id: Mapped[UUID] = mapped_column(ForeignKey("players.id"), primary_key=True)
+    player_id: Mapped[UUID] = mapped_column(ForeignKey(PLAYER_ID), primary_key=True)
     ingredient: Mapped[str] = mapped_column(String(20), primary_key=True)
     quantity: Mapped[int] = mapped_column(default=0)
 
@@ -64,6 +66,6 @@ class Stock(Base):
 class PlayerUpgrade(Base):
     __tablename__ = "player_upgrades"
 
-    player_id: Mapped[UUID] = mapped_column(ForeignKey("players.id"), primary_key=True)
+    player_id: Mapped[UUID] = mapped_column(ForeignKey(PLAYER_ID), primary_key=True)
     upgrade: Mapped[str] = mapped_column(String(20), primary_key=True)
     bought_at: Mapped[datetime]

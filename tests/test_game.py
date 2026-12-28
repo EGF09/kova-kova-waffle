@@ -125,4 +125,5 @@ def test_pull_forward_keeps_at_most_three_waiting():
 
 def test_customers_come_faster_on_later_days():
     gaps = [rules.arrival_gap(day) for day in range(1, 6)]
-    assert gaps == sorted(gaps, reverse=True) and gaps[-1] > 0
+    assert gaps == sorted(gaps, reverse=True)
+    assert gaps[-1] > 0

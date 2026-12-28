@@ -105,8 +105,10 @@ def test_correct_order_earns_money_and_uses_stock(stocked):
     state = stocked.state()
 
     price = {"small": 30, "medium": 50, "large": 70}[order["bucket_size"]]
-    assert result["accepted"] and result["mistakes"] == 0
-    assert result["payment"] == price and result["tip"] > 0
+    assert result["accepted"]
+    assert result["mistakes"] == 0
+    assert result["payment"] == price
+    assert result["tip"] > 0
     assert state["money"] == 140 + price + result["tip"]
     assert state["total_earned"] == price + result["tip"]
     assert all(state["stock"][item] == 49 for item in order["ingredients"])
@@ -262,7 +264,8 @@ def test_leaderboard_orders_finished_games_by_earnings(stocked, client, clock):
     earnings = [row["total_earned"] for row in rows]
     assert earnings == sorted(earnings, reverse=True)
     assert earnings[0] == stocked.state()["total_earned"] > 0
-    assert "Kazanmayan" in names and "Bitirmeyen" not in names
+    assert "Kazanmayan" in names
+    assert "Bitirmeyen" not in names
     assert [row["rank"] for row in rows] == list(range(1, len(rows) + 1))
 
 
