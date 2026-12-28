@@ -24,6 +24,7 @@ MAX_TIP_RATE = 0.3
 NEXT_CUSTOMER_DELAY = 2.0  # bekleyen kalmayınca sıradaki müşterinin geliş süresi, saniye
 START_RATING = 3.0
 START_REVIEWS = 5  # oyun başındaki 3 yıldızlı yorumlar, ilk müşteri puanı uçurmasın diye
+LOW_RATING = 3.0  # iki gün üst üste bu puanda veya altında kalan büfe iflas eder
 MISSED_STARS = 1  # kaçan veya kovayı almayan müşterinin yıldızı
 ENDLESS_PLAN_SIZE = 6  # can sayısından fazla olmalı, yoksa oyun bitmeden müşteri tükenir
 
@@ -214,6 +215,26 @@ def timing_error(elapsed: float, patience: float) -> str | None:
 
 def has_stock(stock: Mapping[str, int], used: Mapping[str, int]) -> bool:
     return all(stock.get(item, 0) >= count for item, count in used.items())
+
+
+def can_serve(stock: Mapping[str, int], wanted: Sequence[str]) -> bool:
+    """Eldeki malzemeyle müşterinin kabul edeceği bir kova hazırlanabilir mi?"""
+    missing = (Counter(wanted) - Counter(stock)).total()
+    return missing * 2 <= len(wanted)
+
+
+def broke_after(
+    stock: Mapping[str, int], waiting: Sequence[tuple[Sequence[str], float]]
+) -> float | None:
+    """Malzeme alacak parası kalmayan oyuncu kaç saniye sonra iflas eder?
+
+    waiting: ayrılmamış müşterilerin (istediği malzemeler, ayrılmasına kalan saniye) bilgisi.
+    Servis edilebilecek son müşteri gidince geride yalnızca servis edilemeyenler kalıyorsa iflastır.
+    """
+    if not any(stock.values()):
+        return 0
+    last_chance = max((left for wanted, left in waiting if can_serve(stock, wanted)), default=0)
+    return last_chance if any(left > last_chance for _, left in waiting) else None
 
 
 def evaluate(

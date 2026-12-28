@@ -9,7 +9,7 @@ from sqlalchemy import update
 
 from src.api import routes
 from src.db import get_engine
-from src.db.models import Player
+from src.db.models import Order, Player, Stock
 
 pw = pytest.importorskip("playwright.sync_api")
 
@@ -114,6 +114,9 @@ def test_five_days(cafe, clock):
         cafe.get_by_text("Servis et", exact=True).click()
         cafe.get_by_text("Servis tamam!", exact=False).wait_for()
         cafe.locator(".desk:not([inert])").wait_for(state="attached")
+        if day > 1:  # İlk gün düşük puanla biter, sonrakiler iflası önler.
+            with get_engine().begin() as db:
+                db.execute(update(Order).where(Order.status == "open").values(stars=5))
         advance(cafe, clock, 300)
         cafe.locator(".receipt").wait_for()
         assert cafe.locator(".receipt .served").count() == 1
@@ -122,8 +125,10 @@ def test_five_days(cafe, clock):
         if day == 1:
             pw.expect(cafe.locator(".receipt dl")).to_contain_text("★ 3,0 → ★ 2,4")
             assert "★ 2,4" in cafe.locator("#till").inner_text()
+        assert cafe.locator(".risk").count() == (day == 1)
         if day < 5:
             cafe.locator(".after button").click()
+            assert cafe.locator(".shop .risk").count() == (day == 1)
     cafe.locator(".ranking .mine").wait_for()
     assert "TubaTest" in cafe.locator(".mine").inner_text()
     assert "★" in cafe.locator(".mine .stars").inner_text()
@@ -629,3 +634,39 @@ def test_endless_ends_when_buckets_are_refused(cafe, clock):
     assert not cafe.locator(".receipt").count()
     advance(cafe, clock, 3)
     pw.expect(cafe.locator(".receipt")).to_contain_text("Kovayı almayan")
+
+
+def test_two_low_rated_days_end_the_game(cafe, clock):
+    for _ in range(2):
+        start(cafe, clock)
+        advance(cafe, clock, 300)
+        cafe.locator(".receipt").wait_for()
+        if cafe.locator(".risk").count():
+            cafe.locator(".after button").click()
+    pw.expect(cafe.locator(".after")).to_contain_text("Büfe iflas etti.")
+    pw.expect(cafe.locator(".after")).to_contain_text("iki gün üst üste")
+    cafe.reload()
+    cafe.get_by_text("Oyna", exact=True).click()
+    pw.expect(cafe.locator(".save-list")).to_contain_text("2. günde iflas etti")
+    cafe.get_by_text("Sonucu gör").click()
+    pw.expect(cafe.locator(".after")).to_contain_text("Büfe iflas etti.")
+    cafe.get_by_text("Yeni oyuna başla").click()
+    cafe.locator("#nickname").wait_for()
+
+
+def test_refused_last_bucket_closes_the_cafe_early(cafe, clock):
+    """Para ve malzeme bitince kalan müşteriler beklenmez."""
+    start(cafe, clock)
+    with get_engine().begin() as db:
+        db.execute(update(Player).values(money=0))
+        db.execute(update(Stock).where(Stock.ingredient != "milk_chocolate").values(quantity=0))
+    cafe.locator(".sizes button").first.click()
+    cafe.locator("[data-code=milk_chocolate]").click()
+    cafe.locator(".bake").click()
+    advance(cafe, clock, 5)
+    cafe.locator(".bake").click()
+    cafe.get_by_text("Servis et", exact=True).click()
+    cafe.get_by_text("büfe kapanıyor", exact=False).wait_for()
+    assert cafe.locator(".ticket:visible").count() == 0
+    advance(cafe, clock, 5)
+    pw.expect(cafe.locator(".after")).to_contain_text("Paran ve kullanabileceğin malzemen bitti.")

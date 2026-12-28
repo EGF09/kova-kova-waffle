@@ -217,6 +217,7 @@ function showLogin(slot) {
       h("li", {}, "Müşteri ayrılsa bile hazırlığın kalır. Kovayı istediğin müşteriye sürükle veya seçili müşteriye servis et. Çöpe at yalnızca etkin tezgâhı temizler."),
       h("li", {}, "Yüzü kızarmış aceleci müşteri az bekler. Bıyıklı, bereli gurme tek hatada bahşiş bırakmaz. İkisinin de bahşişi yüksektir."),
       h("li", {}, "Müşteriler doğru ve hızlı servise 5 yıldıza kadar verir. Restoran puanın yükselince daha çok müşteri gelir ve daha çok öder."),
+      h("li", {}, "Malzemen ve paran biterse veya iki gün üst üste 3 ve altında puanla kapatırsan büfe iflas eder, oyun biter."),
       h("li", {}, "Sonsuz modda alışveriş yoktur. Kaçan veya kovayı almayan her müşteri bir can götürür, müşteriler giderek sabırsızlaşır.")));
   show(
     "login",
@@ -350,7 +351,7 @@ function showShop(state) {
       purchase(start, async () => {
         buy.disabled = true;
         await buyCart();
-        showCafe(await api("/days", {}));
+        await route(await api("/days", {}));
       }),
   });
   updates.push(() => {
@@ -373,6 +374,7 @@ function showShop(state) {
       h("h1", {}, `${dayNumber}. güne hazırlan`),
       h("p", {}, h("strong", {}, `Bugün ${state.next_customers} müşteri bekleniyor.`), " Büfe açıkken alışveriş yapılamaz, eksiklerini şimdi tamamla."),
     ),
+    ratingWarning(state),
     todaysSpecials(catalog.special_customers[dayNumber]),
     h(
       "section",
@@ -386,6 +388,13 @@ function showShop(state) {
     h("div", { class: "checkout" }, summary, buy, start),
   );
   refresh();
+}
+
+/** İlk düşük puanlı günden sonra, iflastan önceki son uyarı. */
+function ratingWarning(state) {
+  if (!state.rating_warning) return null;
+  return h("p", { class: "risk", role: "note" }, h("strong", {}, "İflas tehlikesi! "),
+    `Puanın ${ratingText(state.rating)}. Sıradaki günün sonunda 3'ün üstüne çıkmazsa büfe iflas eder.`);
 }
 
 /** O gün gelecek özel müşterileri tanıtır. Oyuncu malzemeyi buna göre alabilir. */
@@ -498,8 +507,29 @@ function endlessSummary(state) {
   );
 }
 
+const BANKRUPT = {
+  money: "Paran ve kullanabileceğin malzemen bitti.",
+  rating: "Restoran puanın iki gün üst üste 3'ün üstüne çıkamadı.",
+};
+
+function showBankrupt(state) {
+  show(
+    "day-end",
+    receipt(state),
+    h("section", { class: "after" },
+      h("h1", {}, "Büfe iflas etti."),
+      h("p", {}, `${BANKRUPT[state.bankrupt]} ${state.day.day_number}. günde kapattın, toplam ${coins(state.total_earned)} kazandın.`),
+      h("p", {}, "Sıralamaya yalnızca beş günü tamamlayan oyunlar girer."),
+      h("button", { type: "button", class: "primary", onclick: newGame }, "Yeni oyuna başla")),
+  );
+}
+
 async function showDayEnd(state) {
   showTill(state);
+  if (state.bankrupt) {
+    showBankrupt(state);
+    return;
+  }
   const endless = isEndless(state);
   if (!state.game_finished) {
     const next = h(
@@ -515,6 +545,7 @@ async function showDayEnd(state) {
         { class: "after" },
         h("h1", {}, "Kepenk indi."),
         h("p", {}, `Şimdiye kadar ${coins(state.total_earned)} kazandın. Geriye ${catalog.last_day - state.day.day_number} gün kaldı.`),
+        ratingWarning(state),
         next,
       ),
     );

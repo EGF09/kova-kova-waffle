@@ -30,11 +30,12 @@ async function loadSave(key) {
   }
 }
 
-function describe({ mode, day, game_finished: finished, money, total_earned: total }) {
+function describe({ mode, day, game_finished: finished, bankrupt, money, total_earned: total }) {
   if (mode === "endless") {
     if (finished) return `Sonsuz mod bitti · Toplam ${total} ₺`;
     return "Sonsuz mod · " + (day ? `Kasada ${money} ₺, süre işliyor` : "Henüz başlamadı");
   }
+  if (bankrupt) return `${day.day_number}. günde iflas etti · Toplam ${total} ₺`;
   if (finished) return `Bitti · Toplam ${total} ₺`;
   if (day && !day.is_over) return `${day.day_number}. gün açık, süre işliyor`;
   return `${(day?.day_number ?? 0) + 1}. gün · Kasada ${money} ₺`;

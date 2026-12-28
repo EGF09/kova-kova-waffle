@@ -84,8 +84,15 @@ def _has_waiting_order(now: datetime):
     )
 
 
+def _is_broke(now: datetime):
+    return and_(Player.broke_at.is_not(None), Player.broke_at <= now)
+
+
 def _day_is_over(now: datetime):
-    """Sonsuz modda gün, kaçan ve kovayı almayan müşteriler canları bitirince kapanır."""
+    """Beş günlük oyunda müşteri kalmayınca veya oyuncunun yapacak şeyi kalmayınca biter.
+
+    Sonsuz modda gün, kaçan ve kovayı almayan müşteriler canları bitirince kapanır.
+    """
     missed = (
         select(func.count())
         .select_from(Order)
@@ -100,7 +107,7 @@ def _day_is_over(now: datetime):
         .scalar_subquery()
     )
     return or_(
-        and_(Player.mode == catalog.Mode.CLASSIC, ~_has_waiting_order(now)),
+        and_(Player.mode == catalog.Mode.CLASSIC, or_(~_has_waiting_order(now), _is_broke(now))),
         and_(Player.mode == catalog.Mode.ENDLESS, missed >= catalog.ENDLESS_LIVES),
     )
 
@@ -120,7 +127,12 @@ def _reviews(now: datetime):
     return (
         select(GameDay.player_id, func.sum(Order.stars), func.count(), unserved)
         .join(Order, Order.game_day_id == GameDay.id)
-        .where(Order.stars.is_not(None), or_(Order.status != "open", Order.expires_at <= now))
+        .join(Player, Player.id == GameDay.player_id)
+        .where(
+            Order.stars.is_not(None),
+            # Büfe erken kapandıysa sıradaki müşteriler de eli boş dönmüştür.
+            or_(Order.status != "open", Order.expires_at <= now, _is_broke(now)),
+        )
         .group_by(GameDay.player_id)
     )
 
@@ -141,10 +153,62 @@ def _rating(db: Session, player: Player, now: datetime, without: GameDay | None 
     return _average(player.mode, *row[1:]) if row else rules.START_RATING
 
 
+def _low_rating_days(db: Session, player: Player, day: GameDay, now: datetime) -> int:
+    """Biten son gün dahil, puanın düşük kaldığı üst üste gün sayısı. En fazla 2 döner."""
+    rated = set(
+        db.scalars(
+            select(GameDay.day_number)
+            .join(Order, Order.game_day_id == GameDay.id)
+            .where(GameDay.player_id == player.id, Order.stars.is_not(None))
+        )
+    )
+    # Puan sisteminden önce oynanan günler sayılmaz.
+    if day.day_number not in rated or _rating(db, player, now) > rules.LOW_RATING:
+        return 0
+    before = _rating(db, player, now, without=day)
+    return 2 if day.day_number - 1 in rated and before <= rules.LOW_RATING else 1
+
+
+def _bankruptcy(db: Session, player: Player, day: GameDay | None, now: datetime) -> str | None:
+    """Biten günden sonra oyunun sürüp sürmeyeceği. Son günü bitiren oyuncu iflas etmez."""
+    if player.mode == catalog.Mode.ENDLESS or not day or day.day_number >= catalog.LAST_DAY:
+        return None
+    if not _is_over(db, day, now):
+        return None
+    if player.broke_at and player.broke_at <= now:
+        return "money"
+    if player.money < catalog.CHEAPEST_INGREDIENT and not any(_stock(db, player).values()):
+        return "money"
+    return "rating" if _low_rating_days(db, player, day, now) == 2 else None
+
+
+def _update_broke_at(db: Session, player: Player, day: GameDay, now: datetime) -> None:
+    """Para ve stok yalnızca servisle değiştiği için servisten ve gün açıldıktan sonra yeter."""
+    player.broke_at = None
+    if player.money >= catalog.CHEAPEST_INGREDIENT:
+        return
+    orders = db.scalars(
+        select(Order).where(
+            Order.game_day_id == day.id, Order.status == "open", Order.expires_at > now
+        )
+    )
+    waiting = [(order.ingredients, (order.expires_at - now).total_seconds()) for order in orders]
+    seconds = rules.broke_after(_stock(db, player), waiting)
+    if seconds is not None:
+        player.broke_at = now + timedelta(seconds=seconds)
+
+
+def _stock(db: Session, player: Player) -> dict[str, int]:
+    rows = db.scalars(select(Stock).where(Stock.player_id == player.id))
+    return {row.ingredient: row.quantity for row in rows}
+
+
 def _require_closed_cafe(db: Session, player: Player, now: datetime) -> GameDay | None:
     day = _last_day(db, player)
     if day and not _is_over(db, day, now):
         raise ApiError(409, "DAY_IN_PROGRESS", "Önce açık olan gün bitmeli.")
+    if _bankruptcy(db, player, day, now):
+        raise ApiError(409, "BANKRUPT", "Büfe iflas etti, yeni bir oyun başlatın.")
     return day
 
 
@@ -230,7 +294,6 @@ def _invite_next(db: Session, day: GameDay, now: datetime) -> None:
 
 
 def _state(db: Session, player: Player, now: datetime) -> StateOut:
-    stock = db.scalars(select(Stock).where(Stock.player_id == player.id))
     day = _last_day(db, player)
     day_out = None
     rating = _rating(db, player, now)
@@ -243,7 +306,7 @@ def _state(db: Session, player: Player, now: datetime) -> StateOut:
         day_out = DayOut(
             day_number=day.day_number,
             started_at=day.started_at,
-            ends_at=day.ends_at,
+            ends_at=min(day.ends_at, player.broke_at or day.ends_at),
             is_over=_is_over(db, day, now),
             opening_rating=opening_rating,
             orders=[OrderOut.model_validate(order) for order in orders],
@@ -251,6 +314,11 @@ def _state(db: Session, player: Player, now: datetime) -> StateOut:
         if player.mode == catalog.Mode.CLASSIC and not day_out.is_over:
             rating = opening_rating  # Beş günlük oyunda puan gün bitince değişir.
     next_day = day.day_number + 1 if day else 1
+    bankrupt = _bankruptcy(db, player, day, now)
+    warning = (
+        bool(day_out and day_out.is_over and not bankrupt and next_day < last_day)
+        and _low_rating_days(db, player, day, now) == 1
+    )
     return StateOut(
         nickname=player.nickname,
         mode=player.mode,
@@ -258,10 +326,14 @@ def _state(db: Session, player: Player, now: datetime) -> StateOut:
         total_earned=player.total_earned,
         rating=rating,
         next_customers=rules.customer_count(next_day, rating) if next_day <= last_day else None,
-        stock={row.ingredient: row.quantity for row in stock},
+        stock=_stock(db, player),
         upgrades=_upgrades(db, player),
         day=day_out,
-        game_finished=bool(day_out and day_out.is_over and day_out.day_number >= last_day),
+        game_finished=bool(
+            bankrupt or day_out and day_out.is_over and day_out.day_number >= last_day
+        ),
+        bankrupt=bankrupt,
+        rating_warning=warning,
         server_time=now,
     )
 
@@ -349,6 +421,8 @@ def start_day(player: LockedPlayer, db: Db, now: Now) -> StateOut:
         rating = _rating(db, player, now, without=day)
         planned = rules.generate_orders(day_number, _upgrades(db, player), SystemRandom(), rating)
         _add_orders(db, day, planned, now)
+        db.flush()
+        _update_broke_at(db, player, day, now)
     db.commit()
     return _state(db, player, now)
 
@@ -377,6 +451,8 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
     endless = player.mode == catalog.Mode.ENDLESS
     if endless and _is_over(db, day, now):
         raise ApiError(409, "GAME_FINISHED", "Canların bitti, oyun sona erdi.")
+    if player.broke_at and player.broke_at <= now:
+        raise ApiError(409, "BANKRUPT", "Malzemen ve paran bitti, büfe kapandı.")
     if order.status != "open":
         raise ApiError(409, "ORDER_CLOSED", "Bu sipariş daha önce kapandı.")
     timing = rules.timing_error(
@@ -413,6 +489,8 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
     player.total_earned += result.payment + result.tip
     if not endless:
         _invite_next(db, day, now)
+        db.flush()
+        _update_broke_at(db, player, day, now)
     elif not _is_over(db, day, now):
         _plan_next_customers(db, day, now)
     db.commit()

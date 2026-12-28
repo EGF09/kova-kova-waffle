@@ -30,6 +30,7 @@ Kurulum yapmadan tarayıcıda oynamak isteyen, kısa turları ve zaman yönetimi
 6. **Sıralama.** Beş günü tamamlayan oyunlar toplam kazanca göre sıralanır. Alışveriş için harcanan para eldeki bakiyeyi azaltır. Sıralamada sunucunun hesapladığı toplam kazanç kullanılır.
 7. **Sonsuz mod.** Oyuncu isterse günler ve alışveriş olmadan, sınırsız malzemeyle oynar. Kaçan veya kovayı almayan üç müşteriden sonra oyun biter. Kazançlar ayrı bir sıralamada gösterilir.
 8. **Restoran puanı.** Müşteri, siparişin doğruluğuna ve bekleme süresine göre 1-5 yıldız verir. Yıldızların ortalaması restoranın puanıdır. Beş günlük oyunda puan gün sonunda değişir, ertesi günün müşteri sayısını ve kova ücretini etkiler. Alışveriş ekranı o gün kaç müşteri beklendiğini yazar. Sonsuz modda puan her müşteriden sonra değişir ve yalnızca ücreti etkiler. Sıralamada kazancın yanında görünür.
+9. **İflas.** Beş günlük oyunda oyuncunun malzeme alacak parası yoksa ve elindekiyle kalan hiçbir müşteriye servis yapamıyorsa büfe beklemeden kapanır. Puanı iki gün üst üste 3 veya altında kalan büfe de iflas eder, ilk düşük günden sonra uyarı görünür. Beşinci günde iflas yoktur. İflas eden oyun sıralamaya girmez.
 
 | Seçenek | İlk sürümde bulunacaklar |
 | :--- | :--- |

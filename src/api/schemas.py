@@ -1,7 +1,7 @@
 """İstek ve yanıt biçimleri."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -71,6 +71,8 @@ class StateOut(BaseModel):
     upgrades: list[Upgrade]
     day: DayOut | None
     game_finished: bool
+    bankrupt: Literal["money", "rating"] | None
+    rating_warning: bool  # sıradaki gün de düşük puanla biterse büfe iflas eder
     server_time: datetime
 
 
