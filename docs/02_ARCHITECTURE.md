@@ -30,6 +30,8 @@ Uygulama ve veritabanı Render'da, Frankfurt bölgesinde çalışır. Ayarlar `r
 
 ### Bir siparişin akışı
 
+`drag.js` fare, dokunma ve kalem hareketlerini Pointer Events ile işler. Sürükleyerek bırakma ve düğmeler aynı malzeme ekleme ve servis kontrollerini çağırır. Başka bir müşteriye bırakılan kova sunucuya gönderilmez. `sounds.js` efektleri Web Audio ile üretir. Seçilen müzik dosyası sekme içinde bir nesne URL’si ile çalınır.
+
 Pişirme göstergesi ve sipariş kartı aynı `ovenDisplay` sonucunu kullanır. Böylece hızlı makine de dahil olmak üzere iki gösterge aynı anda durum değiştirir.
 
 `restaurant.js` açık siparişleri tezgâhta bekleyen müşteriler olarak gösterir. Müşteriye tıklamak aynı numaralı kartı seçer. Aşçı, oyuncunun işlemlerine göre yer değiştirir. Hareketler sipariş süresini veya sunucuya giden servis isteğini geciktirmez. Hareket azaltma tercihi açıksa karakterler doğrudan konumlarına geçer.

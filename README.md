@@ -8,9 +8,11 @@ Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsam�
 ## Nasıl oynanır?
 
 1. Takma adınla büfeyi aç. Alışverişte “Hepsinden birer tane ekle” ile başlangıç sepetini hazırlayıp günü aç.
-2. Restoranda müşteriye veya numaralı sipariş kartına tıkla. Küçük aşçı seçtiğin işe göre tezgâhta hareket eder. Pişirmeyi başlat ve gösterge yeşil alandayken “Waffle’ı al” düğmesine bas.
-3. İstenen kova boyunu seç. Sarı işaretli malzemeleri ekle. Hatalı katları sondan çıkarabilirsin. Müşteri kartındaki “Makineden al!” uyarısını takip et.
-4. Sabır çubuğu bitmeden servis et. Gün sonu fişinde kazancını gör ve ertesi gün için stok veya geliştirme al. Beşinci günün ardından sıralama açılır.
+2. Müşteriye veya sipariş kartına tıkla. Tezgâhtaki makineye veya pişirme düğmesine bas. Gösterge yeşil alandayken waffle’ı al.
+3. Balondaki kova boyunu seç. Sarı işaretli malzemeleri kovaya sürükle veya üzerlerine dokun. Hatalı katları sondan çıkarabilirsin.
+4. Sabır bitmeden kovayı ilgili müşteriye ya da kartına bırak. “Servis et” düğmesini de kullanabilirsin. Gün sonu fişinde kazancını gör ve ertesi gün için stok veya geliştirme al. Beşinci günün ardından sıralama açılır.
+
+“Ses” menüsünde efektleri açıp kapatabilir ve cihazından müzik seçebilirsin. Dosya sunucuya gönderilmez. Sayfayı yenilediğinde müziği yeniden seçmen gerekir.
 
 ## Canlı Erişim
 - **Canlı Uygulama:** https://kova-kova-waffle.onrender.com

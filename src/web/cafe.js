@@ -1,5 +1,7 @@
 import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, now } from "./common.js";
 import { restaurant } from "./restaurant.js";
+import { enableDrag } from "./drag.js";
+import { sound } from "./sounds.js";
 
 const button = (text, onclick, props = {}) => h("button", { type: "button", onclick, ...props }, text);
 const seconds = (ms) => Math.max(0, Math.ceil(ms / 1000));
@@ -14,7 +16,8 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   let pending = false;
   let stopped = false;
   const queue = h("div", { class: "queue" });
-  const scene = restaurant();
+  const scene = restaurant(cook);
+  const cleanups = [];
   const desk = h("div", { class: "desk" });
   const message = h("p", { role: "status", class: "feedback" });
   const clock = h("span", { class: "day-clock" });
@@ -22,6 +25,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   function tell(text, error = false) {
     message.textContent = text;
     message.classList.toggle("warning", error);
+    if (error) sound("oops");
   }
 
   const tickets = day.orders.map((order, index) => {
@@ -44,6 +48,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       phase,
     );
     queue.append(card);
+    card.dataset.ticket = index;
     const ticket = {
       order, card, time, patience, phase, index,
       start: Date.parse(order.arrives_at), end: Date.parse(order.expires_at),
@@ -60,23 +65,27 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   const reserved = code => tickets.reduce((sum, t) => sum + count(t.layers, code), 0);
   const available = code => (state.stock[code] ?? 0) - reserved(code);
   function add(code) {
+    if (!selected || pending) return;
     if (!selected.size) return tell("Önce kova boyunu seç.", true);
     if (selected.layers.length >= catalog.capacity[selected.size]) {
       return tell("Kova doldu. Bir kat çıkar veya daha büyük kova seç.", true);
     }
     if (available(code) <= 0) return tell(INGREDIENTS[code] + " bitti veya başka kovada.", true);
     selected.layers.push(code);
+    sound("drop");
     scene.move("pantry");
     tell("");
-    draw();
+    draw(code);
   }
 
   function cook() {
     const t = selected;
+    if (!t || pending || t.baked !== null) return;
     scene.move("oven");
     if (t.baking === null) {
       if (baking().length >= machines) return tell("Makine dolu. Önce pişen waffle’ı al.", true);
       t.baking = now();
+      sound("oven");
       tell("Gösterge yeşil alana geldiğinde waffle’ı al.");
     } else {
       const duration = Math.floor(now() - t.baking);
@@ -85,10 +94,11 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       if (duration > limit) tell("Waffle yandı. Yenisini pişir.", true);
       else {
         t.baked = duration;
+        sound("drop");
         tell("Waffle hazır. Kovayı kontrol edip servis et.");
       }
     }
-    draw();
+    if (t.baked !== null) draw("waffle");
     refresh();
   }
 
@@ -107,6 +117,13 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       if (stopped) return;
       t.order.status = result.accepted ? "served" : "rejected";
       onChange(result.money);
+      if (result.accepted) {
+        sound("win");
+        sound("cash");
+        const gain = h("span", { class:"profit" }, "+" + result.payment + " ₺ · " + result.tip + " ₺ bahşiş");
+        document.body.append(gain);
+        setTimeout(() => gain.remove(), 1800);
+      }
       tell(result.accepted
         ? "Servis tamam! " + result.payment + " ₺ + " + result.tip + " ₺ bahşiş"
         : "Müşteri kovayı almadı. Siparişte çok fazla hata vardı.", !result.accepted);
@@ -157,7 +174,32 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     const action = stage === "burnt" ? "Yanığı çıkar" : "Waffle’ı al";
     return { ms, stage, text: status + " · " + (ms / 1000).toFixed(1) + " sn", action };
   }
-  function draw() {
+  function makeCup(t, fresh) {
+    const base = h("div", { class:"waffle-pieces", "aria-hidden":"true" },
+      [1,2,3,4].map(() => h("i")));
+    base.hidden = t.baked === null;
+    const cup = h("div", { class:"cup", "aria-label":"Hazırlanan kova" }, base);
+    if (fresh === "waffle") base.classList.add("fall");
+    t.layers.forEach((code, i) => {
+      const slice = h("span", { class:"slice " + code, title:INGREDIENTS[code] },
+        ingredientIcon(code), h("small", {}, INGREDIENTS[code]));
+      if (i === t.layers.length - 1 && fresh === code) slice.classList.add("fall");
+      cup.append(slice);
+    });
+    cleanups.push(enableDrag(cup, ".visitor:not(.leaving), .ticket", target => {
+      if (t !== selected || pending) return;
+      if (Number(target.dataset.ticket) !== t.index) {
+        tell("Bu kova #" + (t.index + 1) + " numaralı müşteriye ait.", true);
+        return;
+      }
+      void serve();
+    }));
+    return cup;
+  }
+
+  function draw(fresh = null) {
+    cleanups.splice(0).forEach(cleanup => cleanup());
+    scene.machine.disabled = !selected || pending || selected.baked !== null;
     desk.replaceChildren();
     desk.inert = pending;
     updateOven = () => {};
@@ -167,7 +209,9 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     const level = h("strong");
     const label = h("span");
     const bake = button("", cook, { class: "bake" });
-    const iron = h("div", { class: "iron", "aria-hidden": "true" }, h("div", { class: "waffle" }));
+    const iron = h("button", { type:"button", class: "iron", onclick:cook, "aria-label":"Makineyi kullan" },
+      h("div", { class: "waffle" }), h("span", {class:"lid"}),
+      [1,2,3].map(() => h("i", {class:"vapor"})));
     const oven = h("section", {}, h("h2", {}, "1 · Pişir"), iron, level, dial, label, bake);
     dial.style.setProperty("--ready", 100 * ready / (limit + 1500) + "%");
     dial.style.setProperty("--burnt", 100 * limit / (limit + 1500) + "%");
@@ -176,8 +220,11 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       level.textContent = text;
       label.textContent = (ready / 1000) + "–" + (limit / 1000) + " sn · " + baking().length + "/" + machines + " makine dolu";
       iron.dataset.stage = stage;
+      iron.disabled = bake.disabled = pending || t.baked !== null;
+      iron.classList.toggle("heating", t.baking !== null);
+      scene.machine.dataset.stage = stage;
+      scene.machine.title = action;
       dial.style.setProperty("--pos", Math.min(100, 100 * ms / (limit + 1500)) + "%");
-      bake.disabled = pending || t.baked !== null;
       bake.textContent = action;
     };
 
@@ -195,14 +242,14 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       const needed = count(t.order.ingredients, code) > count(t.layers, code);
       const item = button("", () => add(code), { class: needed ? "needed" : "" });
       item.append(ingredientIcon(code), INGREDIENTS[code], h("b", {}, available(code)));
+      cleanups.push(enableDrag(item, ".desk .cup", () => add(code)));
       return item;
     });
     const pantry = h("section", {}, h("h2", {}, "2 · Kovayı doldur"),
       h("div", { class: "sizes" }, sizes),
-      h("p", {}, "Sarı kutular siparişte eksik olanlar."),
+      h("p", {}, "Sarı malzemelere dokun veya kovaya sürükle."),
       h("div", { class: "pantry" }, ingredients));
-    const layers = h("div", { class: "cup" }, t.layers.map(code =>
-      h("span", {}, ingredientIcon(code), INGREDIENTS[code])));
+    const layers = makeCup(t, fresh);
     const delivery = h("section", {}, h("h2", {}, "3 · Servis et"),
       h("p", {}, "#" + (t.index + 1) + " · " + (t.size ? BUCKETS[t.size] + " · " + t.layers.length + "/" + catalog.capacity[t.size] : "Kova seç")),
       layers, button("Son katı çıkar", () => { t.layers.pop(); tell(""); draw(); }, { disabled: !t.layers.length }),
@@ -266,6 +313,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   }
   function close() {
     stopped = true;
+    cleanups.splice(0).forEach(cleanup => cleanup());
     scene.close();
     clearInterval(timer);
   }

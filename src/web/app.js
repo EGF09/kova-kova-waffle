@@ -1,6 +1,8 @@
 // Oyunun akışı: açılış, giriş, alışveriş, gün sonu ve sıralama. Açık günü cafe.js gösterir.
 
 import { openCafe } from "./cafe.js";
+import { restaurant } from "./restaurant.js";
+import { sound, soundSettings } from "./sounds.js";
 import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, token } from "./common.js";
 
 const GROUPS = [
@@ -18,6 +20,7 @@ const MAX_PURCHASE = 99;
 const screen = document.querySelector("#screen");
 const notice = document.querySelector("#notice");
 const till = document.querySelector("#till");
+document.querySelector(".awning").append(soundSettings());
 let catalog;
 let closeScreen = () => {};
 
@@ -103,7 +106,7 @@ async function showLogin() {
     maxlength: "20",
     autocomplete: "nickname",
   });
-  const button = h("button", { class: "primary" }, "Büfeyi aç");
+  const button = h("button", { class: "primary" }, "Oyuna başla");
   const form = h(
     "form",
     {
@@ -121,19 +124,28 @@ async function showLogin() {
     h("label", { for: "nickname" }, "Takma adın"),
     h("div", { class: "field-row" }, input, button),
   );
-  const ranking = h("section", { class: "board" }, h("h2", {}, "En çok kazananlar"));
+  const ranking = h("section", { class: "board" }, h("h2", {}, "Liderlik tablosu"));
+  const preview = restaurant();
+  const help = h("details", { class: "guide" }, h("summary", {}, "Nasıl oynanır?"),
+    h("ol", {},
+      h("li", {}, "Her gün başlamadan önce stok al. İlk alışverişte her malzemeden birer tane ekleyebilirsin."),
+      h("li", {}, "Bir müşteriye dokun. Makineyi çalıştır, gösterge yeşildeyken waffle’ı al."),
+      h("li", {}, "Kova boyunu seç. Sarı malzemeleri kovaya sürükle veya üzerlerine dokun."),
+      h("li", {}, "Kovayı aynı numaralı müşteriye bırak veya Servis et düğmesini kullan. Hızlı ve doğru siparişler daha çok bahşiş getirir.")));
   show(
     "login",
+    preview.room,
     h(
       "section",
-      {},
+      { class:"welcome" },
       h("img", { class: "mascot", src: "waffle.svg", alt: "" }),
-      h("h1", {}, "Waffle yanmadan, müşteri kaçmadan yetiş."),
-      h("p", {}, `Beş gün boyunca büfe senin. ${coins(100)} ile başlıyorsun, en çok kazanan listenin başına geçer.`),
-      form,
+      h("h1", {}, "Kova Kova ", h("em", {}, "Waffle")),
+      h("p", {}, "Beş gün, bir sahil büfesi. Waffle’ı pişir, kovayı süsle ve müşterilerini mutlu et!"),
+      form, help,
     ),
     ranking,
   );
+  closeScreen = preview.close;
   try {
     ranking.append(leaderboard(await api("/leaderboard")));
   } catch (error) {
@@ -201,6 +213,7 @@ function showShop(state) {
       onclick: () =>
         purchase(button, async () => {
           state = await api("/upgrades", { upgrade: code });
+          sound("cash");
         }),
     });
     updates.push(() => {
@@ -218,6 +231,7 @@ function showShop(state) {
       state = await api("/stock/purchases", { ingredient: code, quantity });
       cart[code] = 0;
     }
+    sound("cash");
   }
 
   const oneOfEach = h(

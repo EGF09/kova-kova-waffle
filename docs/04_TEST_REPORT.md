@@ -30,8 +30,8 @@ Son yerel çalıştırma: 28 Aralık 2026
 | `tests/test_health.py` | 3 | 3 | 0 |
 | `tests/test_game.py` | 28 | 28 | 0 |
 | `tests/test_web.py` | 5 | 5 | 0 |
-| `tests/test_cafe.py` | 4 | 4 | 0 |
-| **Toplam** | **76** | **76** | **0** |
+| `tests/test_cafe.py` | 7 | 7 | 0 |
+| **Toplam** | **79** | **79** | **0** |
 
 28 Aralık 2026 tarihinde Chrome ve Playwright ile dört ekran testi çalıştırıldı. Tarayıcı istekleri FastAPI TestClient üzerinden PostgreSQL test şemasına yönlendirildi. Tarayıcı ve sunucu saatleri birlikte ilerletildi. Her gün bir sipariş servis edildi, kalan müşterilerin süresi geçirildi ve beşinci gün takma ad sıralamada doğrulandı.
 
@@ -41,12 +41,14 @@ Canlı deneme: 27 Aralık 2026'da canlı adreste gerçek saatle bir oyun günü 
 
 Ekran denemesi: 27 Aralık 2026'da yerel ortamda, tarayıcıda 1440 ve 390 piksel genişlikte giriş, alışveriş, geliştirme satın alma, 1. ve 5. gün, gün sonu fişi ve sıralama denendi. Servis düğmesine bir betik bastı. 2, 3 ve 4. günler oynanmadı, kayıtları denemeyi kısaltmak için veritabanına elle eklendi.
 
+Yeni üç Chrome testi sürükleyerek malzeme eklemeyi, yanlış müşteriye servisin engellenmesini, doğru serviste kazanç bildirimini, efekt tercihinin korunmasını ve 390 piksel genişlikte dokunarak oynamayı doğrular. Ses kalitesi ve kullanıcı müzik dosyasının çalınması bu testlere dahil değildir.
+
 Güncel CI sonuçları: https://github.com/EGF09/kova-kova-waffle/actions
 
 ## Bilinen Kısıtlar
 
-- Yeni pişirme ve servis ekranı yerelde sınandı. Canlı ortamda beş günlük doğrulama bekliyor.
-- Tarayıcı testleri Chrome ve Playwright gerektirir. Varsayılan CI paketlerinde Playwright olmadığı için bu dört test atlanır.
+- Önceki sürüm canlıda TubaTest adıyla otomatik oynandı. Beş günde 35 müşteri ve 2.094 ₺ kazanç doğrulandı. Yeni sürükleme ve ses kontrolleri yalnızca yerelde sınandı.
+- Tarayıcı testleri Chrome ve Playwright gerektirir. Varsayılan CI paketlerinde Playwright olmadığı için bu yedi test atlanır.
 - Pişme süresini tarayıcı bildirir. Sunucu yalnızca geçen süreden uzun olmadığını denetler (ADR-01).
 - Entegrasyon testleri çalışan bir PostgreSQL ister, veritabanı yoksa ilgili test başarısız olur.
 - Test istemcisi, kullanılan `httpx` paketinin ileride değişeceğine dair bir uyarı veriyor. Sonuçları etkilemiyor.
