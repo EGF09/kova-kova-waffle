@@ -3,7 +3,7 @@ from random import Random
 import pytest
 
 from src.game import rules
-from src.game.catalog import CAPACITY, SAUCES, Bucket, Customer, Upgrade
+from src.game.catalog import CAPACITY, ENDLESS_LIVES, SAUCES, Bucket, Customer, Upgrade
 
 LAYERS = ("milk_chocolate", "banana", "hazelnut")
 
@@ -142,3 +142,32 @@ def test_tip_depends_on_customer(customer, given, tip):
 def test_patient_customers():
     first = rules.generate_orders(1, [Upgrade.PATIENT_CUSTOMERS], Random(1))[0]
     assert first.expires_after - first.arrives_after == 67.5
+
+
+@pytest.mark.parametrize(
+    "served,patience", [(0, 45), (4, 45), (5, 43), (60, 21), (65, 20), (500, 20)]
+)
+def test_endless_patience_shrinks_to_a_limit(served, patience):
+    assert rules.endless_patience(served) == patience
+
+
+def test_endless_starts_with_normal_customers():
+    orders = rules.plan_endless(4, [], Random(3))
+    assert {order.customer_type for order in orders} == {Customer.NORMAL}
+    later = [rules.plan_endless(5, [], Random(seed)) for seed in range(20)]
+    assert {order.customer_type for plan in later for order in plan} == set(Customer)
+
+
+def test_endless_plan_outlasts_lives():
+    assert len(rules.plan_endless(0, [], Random(1))) > ENDLESS_LIVES
+
+
+@pytest.mark.parametrize("waiting", [[], [30.0], [12.0, 44.0], [5.0, 20.0, 40.0]])
+def test_endless_plan_respects_waiting_customers(waiting):
+    for seed in range(200):
+        orders = rules.plan_endless(30, waiting, Random(seed))
+        for order in orders:
+            at = order.arrives_after
+            count = sum(leaves > at for leaves in waiting)
+            count += sum(o.arrives_after <= at < o.expires_after for o in orders)
+            assert count <= 3

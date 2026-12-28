@@ -20,8 +20,8 @@ def test_missing_database_url_is_reported(monkeypatch):
         get_engine.__wrapped__()
 
 
-def test_old_orders_table_gets_customer_type():
-    """Canlıdaki tablo bu sütun olmadan kurulmuştu, eski siparişler korunmalı."""
+def test_old_tables_get_new_columns():
+    """Canlıdaki tablolar bu sütunlar olmadan kurulmuştu, eski kayıtlar korunmalı."""
     engine = get_engine()
     create_tables(engine)
     now = datetime(2026, 12, 28, tzinfo=UTC)
@@ -37,9 +37,10 @@ def test_old_orders_table_gets_customer_type():
         )
         db.add(order)
         db.commit()
-        order_id = order.id
+        order_id, player_id = order.id, player.id
     with engine.begin() as connection:
         connection.exec_driver_sql("ALTER TABLE orders DROP COLUMN customer_type")
+        connection.exec_driver_sql("ALTER TABLE players DROP COLUMN mode")
 
     create_tables(engine)
     create_tables(engine)
@@ -47,3 +48,4 @@ def test_old_orders_table_gets_customer_type():
     assert "customer_type" in {column["name"] for column in inspect(engine).get_columns("orders")}
     with Session(engine) as db:
         assert db.get_one(Order, order_id).customer_type == "normal"
+        assert db.get_one(Player, player_id).mode == "classic"

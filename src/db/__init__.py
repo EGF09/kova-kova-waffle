@@ -39,16 +39,20 @@ def ping(engine: Engine) -> None:
         connection.execute(text("SELECT 1"))
 
 
+# create_all var olan tabloya sütun eklemez, sonradan eklenenler burada tamamlanır.
+ADDED_COLUMNS = (
+    "ALTER TABLE orders ADD COLUMN IF NOT EXISTS "
+    "customer_type VARCHAR(10) NOT NULL DEFAULT 'normal'",
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS mode VARCHAR(10) NOT NULL DEFAULT 'classic'",
+)
+
+
 def create_tables(engine: Engine) -> None:
-    """Eksik tabloları kurar. create_all var olan tabloya sütun eklemez, onu ayrıca ekleriz."""
+    """Eksik tabloları ve sütunları kurar."""
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
-        connection.execute(
-            text(
-                "ALTER TABLE orders ADD COLUMN IF NOT EXISTS "
-                "customer_type VARCHAR(10) NOT NULL DEFAULT 'normal'"
-            )
-        )
+        for statement in ADDED_COLUMNS:
+            connection.execute(text(statement))
 
 
 @lru_cache

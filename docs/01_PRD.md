@@ -16,6 +16,7 @@ Kurulum yapmadan tarayıcıda oynamak isteyen, kısa turları ve zaman yönetimi
 - Oyuncu olarak servis başarısız olduğunda nedenini öğrenmek istiyorum. Böylece müşteri hâlâ bekliyorsa hatamı düzeltebilirim.
 - Oyuncu olarak gün sonunda kazancımı ve kaçırdığım müşteri sayısını görmek istiyorum. Böylece ertesi gün için hangi geliştirmeyi alacağıma karar verebilirim.
 - Oyuncu olarak beşinci günün sonunda takma adımı ve toplam kazancımı sıralamada görmek istiyorum. Böylece sonucumu diğer oyunlarla karşılaştırabilirim.
+- Oyuncu olarak alışverişle uğraşmadan, canlarım bitene kadar oynamak istiyorum. Böylece en yüksek puanımı geçmeyi deneyebilirim.
 
 ## MVP Kapsamı
 
@@ -27,6 +28,7 @@ Kurulum yapmadan tarayıcıda oynamak isteyen, kısa turları ve zaman yönetimi
 4. **Servis.** Çiğ veya yanık waffle, kapasite aşımı ve yetersiz stok durumunda oyun nedeni gösterir. Sipariş, süre kaldığı sürece düzeltilebilir. Eksik veya yanlış malzeme bahşişi düşürür. Siparişten çok farklı bir kovayı müşteri reddeder. Bu durumda malzemeler harcanır, oyuncu para kazanmaz ve sipariş kapanır.
 5. **Gün sonu.** Süre dolduğunda veya açık sipariş kalmadığında gün biter. Özet ekranı kazancı, mutlu müşteri sayısını ve kaçan müşteri sayısını gösterir.
 6. **Sıralama.** Beş günü tamamlayan oyunlar toplam kazanca göre sıralanır. Alışveriş için harcanan para eldeki bakiyeyi azaltır. Sıralamada sunucunun hesapladığı toplam kazanç kullanılır.
+7. **Sonsuz mod.** Oyuncu isterse günler ve alışveriş olmadan, sınırsız malzemeyle oynar. Kaçan veya kovayı almayan üç müşteriden sonra oyun biter. Puanlar ayrı bir sıralamada gösterilir.
 
 | Seçenek | İlk sürümde bulunacaklar |
 | :--- | :--- |

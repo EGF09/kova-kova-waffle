@@ -21,6 +21,7 @@ from src.game.catalog import (
 
 MAX_WAITING_CUSTOMERS = 3
 MAX_TIP_RATE = 0.3
+ENDLESS_PLAN_SIZE = 6  # can sayısından fazla olmalı, yoksa oyun bitmeden müşteri tükenir
 
 
 class RuleError(Exception):
@@ -74,17 +75,46 @@ def generate_orders(day_number: int, upgrades: Collection[str], rng: Random) -> 
     if Upgrade.PATIENT_CUSTOMERS in upgrades:
         patience *= 1.5
 
+    customers = _plan_customers(day_number, 4 + day_number, rng)
+    return _schedule(customers, patience, 2.0, (6, 12), [], rng)
+
+
+def endless_patience(served: int) -> int:
+    """Sonsuz modda her 5 servis sabrı 2 saniye kısaltır, 20 saniyenin altına inmez."""
+    return max(20, 45 - served // 5 * 2)
+
+
+def plan_endless(served: int, waiting: Sequence[float], rng: Random) -> list[PlannedOrder]:
+    """Sonsuz modun sıradaki müşterileri.
+
+    waiting, tezgâhtaki müşterilerin kaç saniye sonra ayrılacağıdır.
+    """
+    customers = [Customer.NORMAL] * ENDLESS_PLAN_SIZE
+    if served >= 5:
+        customers = rng.choices(list(Customer), weights=[60, 25, 15], k=ENDLESS_PLAN_SIZE)
+    first = rng.uniform(4, 8) if waiting else 2.0
+    return _schedule(customers, endless_patience(served), first, (5, 10), waiting, rng)
+
+
+def _schedule(
+    customers: Sequence[Customer],
+    patience: float,
+    arrival: float,
+    gap: tuple[float, float],
+    waiting: Sequence[float],
+    rng: Random,
+) -> list[PlannedOrder]:
     orders: list[PlannedOrder] = []
-    arrival = 2.0
-    for customer in _plan_customers(day_number, 4 + day_number, rng):
-        if len(orders) >= MAX_WAITING_CUSTOMERS:
+    departures = list(waiting)
+    for customer in customers:
+        if len(departures) >= MAX_WAITING_CUSTOMERS:
             # Sabırlar farklı olduğundan geliş sırasına değil, ayrılma zamanına bakılır.
-            departures = sorted(order.expires_after for order in orders)
-            arrival = max(arrival, departures[-MAX_WAITING_CUSTOMERS])
+            arrival = max(arrival, sorted(departures)[-MAX_WAITING_CUSTOMERS])
         bucket, ingredients = _plan_recipe(customer, rng)
         expires = arrival + patience * PATIENCE_FACTORS[customer]
         orders.append(PlannedOrder(customer, bucket, ingredients, arrival, expires))
-        arrival += rng.uniform(6, 12)
+        departures.append(expires)
+        arrival += rng.uniform(*gap)
     return orders
 
 

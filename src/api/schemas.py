@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from src.game.catalog import Bucket, Customer, Ingredient, Upgrade
+from src.game.catalog import Bucket, Customer, Ingredient, Mode, Upgrade
 
 Nickname = Annotated[
     str,
@@ -18,6 +18,7 @@ Nickname = Annotated[
 
 class NewPlayer(BaseModel):
     nickname: Nickname
+    mode: Mode = Mode.CLASSIC
 
 
 class StockPurchase(BaseModel):
@@ -59,6 +60,7 @@ class DayOut(BaseModel):
 
 class StateOut(BaseModel):
     nickname: str
+    mode: Mode
     money: int
     total_earned: int
     stock: dict[Ingredient, int]

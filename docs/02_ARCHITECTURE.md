@@ -74,6 +74,7 @@ erDiagram
     PLAYERS {
         uuid id PK
         string nickname
+        string mode
         string token_hash
         int money
         int total_earned
@@ -114,7 +115,8 @@ erDiagram
 - Bir `PLAYERS` kaydı, 5 günlük tek bir oyundur. Takma ad benzersiz değildir, aynı kişi yeniden oynayabilir.
 - `GAME_DAYS` içinde `(player_id, day_number)` benzersizdir, aynı gün iki kez başlatılamaz.
 - `ORDERS.status` değerleri: `open`, `served`, `rejected`. Süresi dolan sipariş ayrıca işaretlenmez, `expires_at` değerinden anlaşılır.
-- `ORDERS.customer_type` değerleri: `normal`, `hasty`, `gourmet`. Sütun sonradan eklendi. Uygulama ilk istekte `ADD COLUMN IF NOT EXISTS` ile eski tabloyu tamamlar, eski siparişler `normal` olur.
+- `ORDERS.customer_type` değerleri: `normal`, `hasty`, `gourmet`. `PLAYERS.mode` değerleri: `classic`, `endless`. Bu iki sütun sonradan eklendi. Uygulama ilk istekte `ADD COLUMN IF NOT EXISTS` ile eski tabloları tamamlar, eski kayıtlar `normal` ve `classic` olur.
+- Sonsuz mod oyunu tek bir `GAME_DAYS` kaydıdır, `STOCK` kaydı yoktur.
 - `STOCK.quantity` ve `PLAYERS.money` sıfırın altına düşemez, bunu veritabanı kısıtı da engeller.
 - Para tam sayı olarak tutulur.
 
@@ -126,15 +128,15 @@ Oyuncu oluşturulunca rastgele bir anahtar verilir. Sıralama, katalog, sağlık
 | :--- | :--- | :--- |
 | `GET /health` | Uygulama ve veritabanı durumu | `503` veritabanına ulaşılamıyor |
 | `GET /api/catalog` | Fiyatlar, kapasiteler ve pişme aralıkları. Ekran bu sayıları ayrıca yazmaz. | - |
-| `POST /api/players` | Takma adla yeni oyun | `422` geçersiz takma ad |
+| `POST /api/players` | Takma adla yeni oyun. `mode` verilmezse `classic` | `422` geçersiz takma ad |
 | `GET /api/state` | Para, stok, geliştirmeler, gün ve siparişler | `401` geçersiz anahtar |
-| `POST /api/stock/purchases` | Malzeme satın alma (gün başlamadan) | `409 NOT_ENOUGH_MONEY`, `409 DAY_IN_PROGRESS` |
-| `POST /api/upgrades` | Geliştirme satın alma (gün başlamadan) | `409 NOT_ENOUGH_MONEY`, `409 ALREADY_OWNED`, `409 DAY_IN_PROGRESS` |
+| `POST /api/stock/purchases` | Malzeme satın alma (gün başlamadan) | `409 NO_SHOP` sonsuz modda, `409 NOT_ENOUGH_MONEY`, `409 DAY_IN_PROGRESS` |
+| `POST /api/upgrades` | Geliştirme satın alma (gün başlamadan) | `409 NO_SHOP` sonsuz modda, `409 NOT_ENOUGH_MONEY`, `409 ALREADY_OWNED`, `409 DAY_IN_PROGRESS` |
 | `POST /api/days` | Sıradaki günü başlatma | `409 DAY_IN_PROGRESS`, `409 GAME_FINISHED` |
 | `POST /api/orders/{id}/serve` | Siparişi servis etme | Aşağıdaki tablo |
-| `GET /api/leaderboard` | 5 günü tamamlayan oyunlar, toplam kazanca göre | - |
+| `GET /api/leaderboard?mode=` | `classic`: 5 günü tamamlayanlar. `endless`: canları bitenler. Toplam kazanca göre sıralanır | - |
 
-Gün, süresi dolunca veya açık sipariş kalmayınca biter. Bunun için ayrı bir istek yoktur.
+Gün, süresi dolunca veya açık sipariş kalmayınca biter. Sonsuz mod, üçüncü müşteri kaçınca veya kovayı almayınca biter. Bunun için ayrı bir istek yoktur.
 
 ### Servis isteği
 
@@ -152,6 +154,7 @@ Gün, süresi dolunca veya açık sipariş kalmayınca biter. Bunun için ayrı 
 | `409 ORDER_NOT_ARRIVED` | Müşteri henüz gelmedi | Evet |
 | `409 ORDER_CLOSED` | Sipariş daha önce kapandı | Hayır |
 | `409 ORDER_EXPIRED` | Müşterinin sabrı bitti | Hayır |
+| `409 GAME_FINISHED` | Sonsuz modda canlar bitti | Hayır |
 | `409 OUT_OF_STOCK` | Malzeme yetersiz | Evet |
 | `422 BUCKET_OVERFLOW` | Kova kapasitesi aşıldı | Evet |
 | `422 WAFFLE_RAW` / `422 WAFFLE_BURNT` | Waffle çiğ veya yanık | Evet |
@@ -193,6 +196,7 @@ Sayılar `src/game/` içindedir, zorluk ayarında değişebilir.
 | Sabır | 1. gün 45 saniye, her gün 3 saniye az. `patient_customers` ile 1,5 katı. |
 | Aceleci | Sabır 0,7 katı, küçük kova, bahşiş 2 katı. 2, 3 ve 4. günde 2, 5. günde 3 müşteri. |
 | Gurme | Büyük kova, bitter çikolata ve Antep fıstığı hep var, bahşiş 2 katı ama tek hatada sıfır. 3. günde 1, 4 ve 5. günde 2 müşteri. |
+| Sonsuz mod | 3 can. Sabır 45 saniye, her 5 serviste 2 saniye azalır, en az 20 saniye. İlk 5 servisten sonra müşterilerin yaklaşık %25'i aceleci, %15'i gurmedir. |
 | Hata sayısı | Eksik ve fazla malzemeden büyük olanı, kova boyu yanlışsa bir fazlası |
 | Ret | Hata sayısı istenen malzemenin yarısını geçerse müşteri kovayı almaz |
 | Bahşiş | Normal müşteride en fazla ücretin %30'u. Kalan sabırla azalır, bir hatada yarıya, iki hatada sıfıra iner. |
@@ -221,3 +225,10 @@ Sayılar `src/game/` içindedir, zorluk ayarında değişebilir.
 - **Karar:** Oyun ekranı sade HTML ve JavaScript ile yazılır, FastAPI tarafından aynı adresten sunulur.
 - **Gerekçe:** Tek Docker imajı, tek canlı adres ve tek yayın adımı yeterli olur.
 - **Sonuç:** Hazır arayüz bileşenlerinden vazgeçilir. Tıklamayla oynanan 2D ekran için bu kabul edilebilir.
+
+### ADR-04: Sonsuz modda müşteriler servis oldukça planlanır
+
+- **Bağlam:** Sonsuz modun siparişleri baştan üretilemez. Hızlı oynayan oyuncu da sıradaki müşteriyi uzun süre beklememelidir.
+- **Karar:** Sunucu her zaman 6 müşteri ilerisini planlar. Her servisten sonra henüz gelmeyenler silinir ve o ana göre yeniden planlanır.
+- **Gerekçe:** Plan can sayısından uzundur. Oyuncu ekranı kapatsa bile müşteriler kaçar ve oyun arka planda bir iş çalıştırmadan kendiliğinden biter.
+- **Sonuç:** Ekran, her servisten sonra sipariş listesini sunucudan yeniler.

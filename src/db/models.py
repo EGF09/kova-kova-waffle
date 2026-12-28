@@ -17,6 +17,7 @@ class Player(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     nickname: Mapped[str] = mapped_column(String(20))
+    mode: Mapped[str] = mapped_column(String(10), server_default="classic")
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     money: Mapped[int]
     total_earned: Mapped[int] = mapped_column(default=0)

@@ -3,6 +3,8 @@
 ## Proje Özeti
 Kova waffle siparişlerini yetiştirmeye çalıştığınız, tarayıcıda oynanan bir kafe oyunu. Waffle'ı doğru sürede pişirir, kovayı müşterinin istediği malzemelerle doldurur ve sabrı bitmeden servis edersiniz. Oyun geliştirme aşamasındadır.
 
+İki oyun modu vardır: beş günlük oyun ve sonsuz mod.
+
 Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsamı [Ürün Gereksinim Dokümanı](docs/01_PRD.md) içinde açıklanır.
 
 ## Nasıl oynanır?
@@ -13,6 +15,10 @@ Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsam�
    Aceleci müşteri 2. günden itibaren gelir, az bekler ve küçük kova ister. Gurme 3. günden itibaren gelir, büyük kova ister. İkisinin en yüksek bahşişi iki katıdır, ama gurme tek hatada bahşiş bırakmaz.
 4. Müşteri ayrılırsa kova ve waffle tezgâhta kalır. Pişirme sürer, waffle yanabilir. Kovayı istediğin müşteriye veya kartına sürükle. “Servis et” seçili müşteriye gönderir. Sipariş uyumu yeni müşteriye göre hesaplanır.
 5. “Çöpe at” düğmesine basarak veya kovayı üzerine bırakarak etkin tezgâhı sıfırla. Servis edilmemiş malzemeler yeniden kullanılabilir. Gün bitince hazırlıklar temizlenir. Beşinci günün ardından sıralama açılır.
+
+### Sonsuz mod
+
+Giriş ekranında takma adını yazıp “Sonsuz mod” düğmesine bas. Gün ve alışveriş yoktur, malzemeler sınırsızdır ve iki makine baştan açıktır. Ücret ve bahşişler puan olarak toplanır. Kaçan veya kovayı almayan her müşteri 3 candan birini götürür. Servis yaptıkça müşteriler sabırsızlaşır. Canlar bitince puan, sonsuz modun ayrı sıralamasına girer.
 
 “Ses” menüsünde efektleri açıp kapatabilir ve cihazından müzik seçebilirsin. Dosya sunucuya gönderilmez. Sayfayı yenilediğinde müziği yeniden seçmen gerekir.
 
