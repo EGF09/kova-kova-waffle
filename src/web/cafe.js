@@ -159,6 +159,20 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     draw();
   }
 
+  function showResult({ accepted, payment, tip }) {
+    if (!accepted) {
+      const lost = endless ? " Bir can gitti." : "";
+      return tell("Müşteri kovayı almadı. Siparişte çok fazla hata vardı." + lost, true);
+    }
+    sound("win");
+    sound("cash", 0.5);
+    payday(desk.querySelector(".cup"));
+    const gain = h("span", { class:"profit" }, "+" + payment + " ₺ · " + tip + " ₺ bahşiş");
+    document.body.append(gain);
+    setTimeout(() => gain.remove(), 1800);
+    tell("Servis tamam! " + payment + " ₺ + " + tip + " ₺ bahşiş");
+  }
+
   async function serve(customer) {
     if (pending || stopped) return;
     if (!customer || customer.card.hidden || now() >= customer.end) {
@@ -172,7 +186,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     scene.approach(customer);
     draw();
     try {
-      const result = await api("/orders/" + customer.order.id + "/serve", {
+      const result = await api("/orders/" + encodeURIComponent(customer.order.id) + "/serve", {
         bucket_size: t.size, ingredients: t.layers, baked_ms: t.baked,
       });
       if (stopped) return;
@@ -180,17 +194,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       resultUntil = now() + RESULT_MS;
       Object.assign(t, emptyStation());
       onChange(result.money);
-      if (result.accepted) {
-        sound("win");
-        sound("cash", 0.5);
-        payday(desk.querySelector(".cup"));
-        const gain = h("span", { class:"profit" }, "+" + result.payment + " ₺ · " + result.tip + " ₺ bahşiş");
-        document.body.append(gain);
-        setTimeout(() => gain.remove(), 1800);
-      }
-      tell(result.accepted
-        ? "Servis tamam! " + result.payment + " ₺ + " + result.tip + " ₺ bahşiş"
-        : "Müşteri kovayı almadı. Siparişte çok fazla hata vardı." + (endless ? " Bir can gitti." : ""), !result.accepted);
+      showResult(result);
       await sync();
     } catch (error) {
       if (error.status === 401) return onError(error);

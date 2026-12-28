@@ -528,7 +528,7 @@ async function showDayEnd(state) {
     h("section", { class: "after" }, h("h1", {}, `Toplam ${coins(state.total_earned)} kazandın.`), place, again, board),
   );
   try {
-    const rows = await api("/leaderboard?mode=" + state.mode);
+    const rows = await api("/leaderboard?mode=" + (endless ? "endless" : "classic"));
     const mine = rows.find((row) => row.nickname === state.nickname && row.total_earned === state.total_earned);
     place.textContent = mine ? `${finished} ${mine.rank}. sıradasın.` : `${finished} Bu kez ilk 20'ye giremedin.`;
     board.append(leaderboard(rows, mine, state.mode));

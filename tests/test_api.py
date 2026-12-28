@@ -340,7 +340,8 @@ def test_endless_ends_after_three_missed_customers(endless, client):
     assert endless.state()["day"]["is_over"] is False
     endless.clock.now = expiries[2]
     state = endless.state()
-    assert state["day"]["is_over"] and state["game_finished"]
+    assert state["day"]["is_over"]
+    assert state["game_finished"]
 
     waiting = next(
         order
