@@ -8,9 +8,10 @@ Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsam�
 ## Nasıl oynanır?
 
 1. Takma adınla büfeyi aç. Alışverişte “Hepsinden birer tane ekle” ile başlangıç sepetini hazırlayıp günü aç.
-2. Müşteriye veya sipariş kartına tıkla. Tezgâhtaki makineye veya pişirme düğmesine bas. Gösterge yeşil alandayken waffle’ı al.
+2. Gün açılır açılmaz makineye veya pişirme düğmesine basabilirsin. Gösterge yeşil alandayken waffle’ı al. İkinci makineyi satın aldıysan numaralı düğmelerle iki ayrı tezgâh arasında geçiş yapabilirsin.
 3. Balondaki kova boyunu seç. Sarı işaretli malzemeleri kovaya sürükle veya üzerlerine dokun. Hatalı katları sondan çıkarabilirsin.
-4. Sabır bitmeden kovayı ilgili müşteriye ya da kartına bırak. “Servis et” düğmesini de kullanabilirsin. Gün sonu fişinde kazancını gör ve ertesi gün için stok veya geliştirme al. Beşinci günün ardından sıralama açılır.
+4. Müşteri ayrılırsa kova ve waffle tezgâhta kalır. Pişirme sürer, waffle yanabilir. Kovayı istediğin müşteriye veya kartına sürükle. “Servis et” seçili müşteriye gönderir. Sipariş uyumu yeni müşteriye göre hesaplanır.
+5. “Çöpe at” düğmesine basarak veya kovayı üzerine bırakarak etkin tezgâhı sıfırla. Servis edilmemiş malzemeler yeniden kullanılabilir. Gün bitince hazırlıklar temizlenir. Beşinci günün ardından sıralama açılır.
 
 “Ses” menüsünde efektleri açıp kapatabilir ve cihazından müzik seçebilirsin. Dosya sunucuya gönderilmez. Sayfayı yenilediğinde müziği yeniden seçmen gerekir.
 

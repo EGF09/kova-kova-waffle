@@ -128,13 +128,16 @@ def test_upgrade_effects(cafe, clock):
     advance(cafe, clock, 25)
     assert cafe.locator(".ticket:visible").count() == 3
     for i in range(2):
-        cafe.locator(".ticket:visible").nth(i).click()
+        cafe.locator(".stations button").nth(i).click()
         cafe.locator(".bake").click()
     cafe.locator(".ticket:visible").nth(2).click()
-    cafe.locator(".bake").click()
-    assert "Makine dolu" in cafe.locator(".feedback").inner_text()
+    assert "2/2 makine dolu" in cafe.locator(".desk").inner_text()
     advance(cafe, clock, 2)
-    assert cafe.get_by_text("Makineden al!", exact=True).count() == 2
+    assert cafe.locator(".stations button").filter(has_text="Makineden al!").count() == 2
+    cafe.get_by_text("Çöpe at").click()
+    assert "1/2 makine dolu" in cafe.locator(".desk").inner_text()
+    cafe.locator(".stations button").first.click()
+    assert "Tam pişmiş" in cafe.locator(".desk").inner_text()
 
 
 def test_restaurant(cafe, clock):
@@ -172,12 +175,46 @@ def test_drag_to_serve(cafe, clock):
     advance(cafe, clock, 5)
     cafe.locator(".iron").click()
     assert cafe.locator(".waffle-pieces").is_visible()
-    cup.drag_to(cafe.locator(".visitor").nth(1))
-    assert "ait" in cafe.locator(".feedback").inner_text()
+    cafe.locator(".ticket:visible").nth(1).click()
+    assert cafe.locator(".slice").count() == order.locator(".recipe .ingredient-icon").count()
     cup.drag_to(cafe.locator(".visitor").first)
     cafe.get_by_text("Servis tamam!", exact=False).wait_for()
     assert cafe.locator(".profit").is_visible()
     assert not cafe.locator(".carried").count()
+
+
+def test_customer_expiry_preserves_station(cafe, clock):
+    start(cafe, clock)
+    advance(cafe, clock, 41)
+    cafe.locator(".sizes button").last.click()
+    cafe.locator(".pantry button").first.click()
+    cafe.locator(".bake").click()
+    cup = cafe.locator(".cup").element_handle()
+    advance(cafe, clock, 5)
+    assert cafe.locator('.ticket[data-ticket="0"]').is_hidden()
+    assert cup.evaluate("node => node.isConnected")
+    assert "Tam pişmiş" in cafe.locator(".desk").inner_text()
+    cafe.locator(".bake").click()
+    cafe.locator(".ticket:visible").last.click()
+    advance(cafe, clock, 12)
+    assert cafe.locator('.ticket[data-ticket="1"]').is_hidden()
+    assert cafe.locator(".waffle-pieces").is_visible()
+    assert cafe.locator(".slice").count() == 1
+    assert cafe.locator(".pantry button b").first.inner_text() == "0"
+    cafe.locator(".cup").drag_to(cafe.locator(".trash"))
+    assert cafe.locator(".slice").count() == 0
+    assert cafe.locator(".waffle-pieces").is_hidden()
+    assert cafe.locator(".pantry button b").first.inner_text() == "1"
+
+
+def test_cook_without_customer(cafe, clock):
+    cafe.get_by_text("Hepsinden birer tane ekle").click()
+    cafe.locator(".checkout .primary").click()
+    cafe.locator(".bake").click()
+    assert not cafe.locator(".ticket:visible").count()
+    advance(cafe, clock, 5)
+    cafe.locator(".bake").click()
+    assert cafe.locator(".waffle-pieces").is_visible()
 
 
 def test_sound_controls(cafe):

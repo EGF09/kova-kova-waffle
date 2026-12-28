@@ -162,3 +162,8 @@ button.carried { width:156px; display:flex; background:#fff4bb; align-items:cent
   .login .chef,.walker,.visitor .sprite,.desk button.iron,.iron .lid,.iron .vapor,.profit,.fall,.fall::after,.waffle-pieces.fall i { animation:none!important; transition:none!important }
   .fall::after { display:none }
 }
+.stations, .cup-actions { display:flex; gap:.4rem; width:100% }
+.stations { margin-bottom:.7rem }
+.stations button, .cup-actions button { flex:1; font-size:.9rem }
+.stations [aria-pressed=true] { background:#fff0ba; border-color:#a65612 }
+.cup-actions .trash:enabled { color:#a52b40; border-color:#b35152; background:#ffe8e7 }

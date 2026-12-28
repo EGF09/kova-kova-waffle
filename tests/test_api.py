@@ -176,7 +176,7 @@ def test_missing_ingredients_cannot_be_used(game):
     [
         ({"baked_ms": 1000}, 5, "WAFFLE_RAW"),
         ({"baked_ms": 9000}, 10, "WAFFLE_BURNT"),
-        ({"baked_ms": 6000}, 5, "INVALID_BAKE_TIME"),
+        ({"baked_ms": 6000}, 3, "INVALID_BAKE_TIME"),
         ({"bucket_size": "small", "ingredients": ["kiwi"] * 4}, 5, "BUCKET_OVERFLOW"),
     ],
 )
@@ -187,6 +187,14 @@ def test_rule_violations_keep_order_open(stocked, changes, wait, code):
     assert_error(stocked.serve(order, **changes), 422, code)
     assert stocked.state()["day"]["orders"][0]["status"] == "open"
     assert stocked.state()["stock"]["kiwi"] == 50
+
+
+def test_waffle_prepared_before_arrival(stocked):
+    order = stocked.start_day()[1]
+    stocked.wait_for(order, seconds=0)
+    response = stocked.serve(order, baked_ms=5000)
+    assert response.status_code == 200
+    assert response.json()["accepted"]
 
 
 def test_other_players_order_is_not_found(stocked, client, clock):
