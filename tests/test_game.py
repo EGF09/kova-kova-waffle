@@ -89,8 +89,17 @@ def test_generated_orders(day):
     for order in orders:
         assert len(order.ingredients) <= CAPACITY[order.bucket_size]
         assert len(set(order.ingredients).intersection(SAUCES)) == 1
-        assert order.customer_type == Customer.NORMAL
-        assert order.expires_after - order.arrives_after == pytest.approx(48 - 5 * day)
+        patience = (48 - 5 * day) * (0.7 if order.customer_type == Customer.HASTY else 1)
+        assert order.expires_after - order.arrives_after == pytest.approx(patience)
+
+
+@pytest.mark.parametrize(
+    "day,hasty,gourmet", [(1, 0, 0), (2, 1, 0), (3, 1, 1), (4, 2, 1), (5, 2, 2)]
+)
+def test_special_customers_of_the_day(day, hasty, gourmet):
+    for seed in range(20):
+        types = [order.customer_type for order in rules.generate_orders(day, [], Random(seed))]
+        assert (types.count(Customer.HASTY), types.count(Customer.GOURMET)) == (hasty, gourmet)
 
 
 @pytest.mark.parametrize("day", range(1, 6))

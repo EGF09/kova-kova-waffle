@@ -1,11 +1,11 @@
 // Oyunun akışı: açılış, giriş, alışveriş, gün sonu ve sıralama. Açık günü cafe.js gösterir.
 
 import { openCafe } from "./cafe.js";
-import { restaurant } from "./restaurant.js";
+import { portrait, restaurant } from "./restaurant.js";
 import { sound, settingsMenu } from "./sounds.js";
 import { ask, savesScreen } from "./saves.js";
 import { titleScreen } from "./title.js";
-import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, saves } from "./common.js";
+import { api, BUCKETS, CUSTOMERS, h, ingredientIcon, INGREDIENTS, saves } from "./common.js";
 
 const GROUPS = [
   ["Soslar", ["milk_chocolate", "white_chocolate", "dark_chocolate"]],
@@ -32,7 +32,6 @@ let working = 0;
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const coins = (amount) => `${amount} ₺`;
-const points = (amount) => `${amount} puan`;
 const isEndless = (state) => state.mode === "endless";
 
 function showError(error) {
@@ -58,7 +57,7 @@ function showTill(state, money = state?.money) {
   till.hidden = !state;
   if (!state) return;
   till.replaceChildren(
-    h("div", {}, h("dt", {}, isEndless(state) ? "Puan" : "Kasa"), h("dd", { class: "price" }, isEndless(state) ? money : coins(money))),
+    h("div", {}, h("dt", {}, "Kasa"), h("dd", { class: "price" }, coins(money))),
   );
 }
 
@@ -107,13 +106,13 @@ function showSaves() {
 function newGame() {
   const slot = saves.keys().indexOf(null);
   if (slot < 0) showSaves();
-  else void showLogin(slot);
+  else showLogin(slot);
 }
 
 async function leaveToSaves() {
   settings.open = false;
   if (working) return; // Süren alışveriş isteği başka kayda gitmesin.
-  if (screen.className === "cafe" && !(await ask("Gün açık, yine de çıkılsın mı?",
+  if (screen.className === "cafe" && !(await ask("Büfe açık, yine de çıkılsın mı?",
     "Sen yokken süre işlemeye devam eder ve bekleyen müşteriler ayrılır.", "Kayıtlara git"))) return;
   if (saves.keys().some(Boolean)) showSaves();
   else newGame();
@@ -136,13 +135,37 @@ function leaderboard(rows, mine, mode = "classic") {
         { class: row === mine ? "mine" : "" },
         h("span", { class: "rank" }, `${row.rank}.`),
         h("span", { class: "name" }, row.nickname),
-        h("span", {}, (mode === "endless" ? points : coins)(row.total_earned)),
+        h("span", {}, coins(row.total_earned)),
       ),
     ),
   );
 }
 
-async function showLogin(slot) {
+/** İki modun sıralaması. Sekmeler ve seçili tablo döner. */
+function rankings() {
+  const rows = h("div");
+  const tabs = [["classic", "5 gün"], ["endless", "Sonsuz"]].map(([mode, label]) =>
+    h("button", { type: "button", "data-mode": mode, onclick: () => showRanking(mode) }, label));
+  let shownMode;
+
+  async function showRanking(mode) {
+    shownMode = mode;
+    for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
+    let content;
+    try {
+      content = leaderboard(await api("/leaderboard?mode=" + mode), null, mode);
+    } catch (error) {
+      content = h("p", { class: "empty" }, error.message);
+    }
+    // Yavaş gelen eski yanıt, sonradan seçilen tabloyu ezmesin.
+    if (shownMode === mode) rows.replaceChildren(content);
+  }
+
+  void showRanking("classic");
+  return [h("div", { class: "board-tabs" }, tabs), rows];
+}
+
+function showLogin(slot) {
   showTill(null);
   const input = h("input", {
     placeholder: "Örn. Tuba",
@@ -160,6 +183,7 @@ async function showLogin(slot) {
     {
       onsubmit: (event) => {
         event.preventDefault();
+        if (working) return; // İki düğmeye art arda basılınca iki oyun açılmasın.
         const mode = event.submitter === endless ? "endless" : "classic";
         void busy(mode === "endless" ? endless : button, async () => {
           const nickname = input.value.trim();
@@ -167,43 +191,29 @@ async function showLogin(slot) {
           if (saves.keys()[slot]) throw new Error("Bu kayıt yeri başka bir sekmede doldu. Kayıtlardan boş bir yer seç.");
           const created = await api("/players", { nickname, mode }, null);
           saves.add(slot, created.token);
-          await startGame(created.state);
+          try {
+            await startGame(created.state);
+          } catch (error) {
+            showSaves(); // Oyun kaydedildi, oradan devam edilebilir.
+            throw error;
+          }
         });
       },
     },
     h("label", { for: "nickname" }, "Takma adın"),
     h("div", { class: "field-row" }, input, button),
-    h("div", { class: "endless-row" }, endless, h("span", {}, "Gün yok, malzeme sınırsız, 3 can. En yüksek puanı topla!")),
+    h("div", { class: "endless-row" }, endless, h("span", {}, "Gün yok, malzeme sınırsız, 3 can.")),
     saves.keys().some(Boolean) ? h("button", { type: "button", class: "back", onclick: showSaves }, "Kayıtlara dön") : null,
   );
-  const rows = h("div");
-  const tabs = [["classic", "5 gün"], ["endless", "Sonsuz"]].map(([mode, label]) =>
-    h("button", { type: "button", "data-mode": mode, onclick: () => showRanking(mode) }, label));
-  const ranking = h("section", { class: "board" }, h("h2", {}, "Liderlik tablosu"),
-    h("div", { class: "board-tabs" }, tabs), rows);
-  let shownMode;
-
-  async function showRanking(mode) {
-    shownMode = mode;
-    for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
-    let content;
-    try {
-      content = leaderboard(await api("/leaderboard?mode=" + mode), null, mode);
-    } catch (error) {
-      content = h("p", { class: "empty" }, error.message);
-    }
-    // Yavaş gelen eski yanıt, sonradan seçilen tabloyu ezmesin.
-    if (shownMode === mode) rows.replaceChildren(content);
-  }
-
+  const ranking = h("section", { class: "board" }, h("h2", {}, "Liderlik tablosu"), ...rankings());
   const preview = restaurant();
   const help = h("details", { class: "guide" }, h("summary", {}, "Nasıl oynanır?"),
     h("ol", {},
       h("li", {}, "Her gün başlamadan önce stok al. İlk alışverişte her malzemeden birer tane ekleyebilirsin."),
       h("li", {}, "Bir müşteriye dokun. Makineyi çalıştır, gösterge yeşildeyken waffle’ı al."),
       h("li", {}, "Kova boyunu seç. Sarı malzemeleri kovaya sürükle veya üzerlerine dokun."),
-      h("li", {}, "Aceleci müşteri az bekler, gurme hata kabul etmez. İkisi de iyi bahşiş bırakır."),
       h("li", {}, "Müşteri ayrılsa bile hazırlığın kalır. Kovayı istediğin müşteriye sürükle veya seçili müşteriye servis et. Çöpe at yalnızca etkin tezgâhı temizler."),
+      h("li", {}, "Yüzü kızarmış aceleci müşteri az bekler. Bıyıklı, bereli gurme tek hatada bahşiş bırakmaz. İkisinin de bahşişi yüksektir."),
       h("li", {}, "Sonsuz modda alışveriş yoktur. Kaçan veya kovayı almayan her müşteri bir can götürür, müşteriler giderek sabırsızlaşır.")));
   show(
     "login",
@@ -219,7 +229,6 @@ async function showLogin(slot) {
     ranking,
   );
   closeScreen = preview.close;
-  await showRanking("classic");
 }
 
 // --- Alışveriş ve geliştirmeler ---
@@ -361,6 +370,7 @@ function showShop(state) {
       h("h1", {}, `${dayNumber}. güne hazırlan`),
       h("p", {}, "Büfe açıkken alışveriş yapılamaz, eksiklerini şimdi tamamla."),
     ),
+    todaysSpecials(catalog.special_customers[dayNumber]),
     h(
       "section",
       { class: "counter", "aria-label": "Malzemeler" },
@@ -373,6 +383,15 @@ function showShop(state) {
     h("div", { class: "checkout" }, summary, buy, start),
   );
   refresh();
+}
+
+/** O gün gelecek özel müşterileri tanıtır. Oyuncu malzemeyi buna göre alabilir. */
+function todaysSpecials(types = []) {
+  if (!types.length) return null;
+  return h("section", { class: "today", "aria-label": "Bugünün özel müşterileri" }, h("h2", {}, "Bugün gelecekler"),
+    h("ul", {}, [...new Set(types)].map((type) => h("li", { class: "special" }, portrait(type),
+      h("div", {}, h("strong", {}, `${types.filter((other) => other === type).length} ${CUSTOMERS[type].name.toLowerCase()} müşteri`),
+        h("span", { class: "effect" }, CUSTOMERS[type].about))))));
 }
 
 // --- Açık gün ---
@@ -462,8 +481,8 @@ function endlessSummary({ day, total_earned: score }) {
       line("Memnun müşteri", served.length),
       line("Kovayı almayan", rejected),
       line("Kaçan müşteri", catalog.endless_lives - rejected),
-      line("Bahşiş", points(served.reduce((sum, order) => sum + order.tip, 0))),
-      line("Toplam", points(score), "total"),
+      line("Bahşiş", coins(served.reduce((sum, order) => sum + order.tip, 0))),
+      line("Toplam", coins(score), "total"),
     ),
   );
 }
@@ -506,7 +525,7 @@ async function showDayEnd(state) {
   show(
     "day-end",
     endless ? endlessSummary(state) : receipt(state.day),
-    h("section", { class: "after" }, h("h1", {}, `Toplam ${(endless ? points : coins)(state.total_earned)} kazandın.`), place, again, board),
+    h("section", { class: "after" }, h("h1", {}, `Toplam ${coins(state.total_earned)} kazandın.`), place, again, board),
   );
   try {
     const rows = await api("/leaderboard?mode=" + state.mode);
@@ -545,7 +564,7 @@ async function lastGame() {
 }
 
 async function open() {
-  const title = titleScreen(async () => leaderboard(await api("/leaderboard")));
+  const title = titleScreen(rankings);
   show("title", ...title.content);
   closeScreen = title.close;
   await waitForServer(title.say);

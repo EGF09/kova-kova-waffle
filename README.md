@@ -3,7 +3,7 @@
 ## Proje Özeti
 Kova waffle siparişlerini yetiştirmeye çalıştığınız, tarayıcıda oynanan bir kafe oyunu. Waffle'ı doğru sürede pişirir, kovayı müşterinin istediği malzemelerle doldurur ve sabrı bitmeden servis edersiniz.
 
-Oyun beş gün sürer. Kazandığınız parayla malzeme ve geliştirme alır, sonunda sıralamaya girersiniz. Süreyi, stoku ve kazancı sunucu hesaplar.
+İki mod vardır. Beş günlük oyunda kazandığınız parayla malzeme ve geliştirme alırsınız. Sonsuz modda malzeme sınırsızdır, üç canınız bitene kadar oynarsınız. Her modun kendi sıralaması vardır. Süreyi, stoku ve kazancı sunucu hesaplar.
 
 **Teknolojiler:** Python, FastAPI, PostgreSQL, HTML/JavaScript, Docker, GitHub Actions
 
@@ -21,6 +21,21 @@ Oyun beş gün sürer. Kazandığınız parayla malzeme ve geliştirme alır, so
 3. Balondaki kova boyunu seç. Sarı işaretli malzemeleri kovaya sürükle veya üzerlerine dokun. Hatalı katları sondan çıkarabilirsin. Turuncu halkayla parlayan düğme sıradaki adımı gösterir. Ona uymak zorunda değilsin.
 4. Müşteri ayrılırsa kova ve waffle tezgâhta kalır. Pişirme sürer, waffle yanabilir. Kovayı istediğin müşteriye veya kartına sürükle. “Servis et” seçili müşteriye gönderir. Sipariş uyumu yeni müşteriye göre hesaplanır. Eksik veya yanlış her malzeme ücreti ve bahşişi düşürür. Hızlı servis yaparsan sıradaki müşteri de erken gelir.
 5. “Çöpe at” düğmesine basarak veya kovayı üzerine bırakarak etkin tezgâhı sıfırla. Servis edilmemiş malzemeler yeniden kullanılabilir. Gün bitince hazırlıklar temizlenir. Beşinci günün ardından sıralama açılır.
+
+### Özel müşteriler
+
+- **Aceleci:** Yüzü kızarmıştır, kulaklarından buhar çıkar. Az bekler ve küçük kova ister.
+- **Gurme:** Bereli ve bıyıklıdır. Bitter çikolatalı, Antep fıstıklı büyük kova ister, tek hatada bahşiş bırakmaz.
+
+İkisinin en yüksek bahşişi normalin iki katıdır. Beş günlük oyunda aceleci 2. gün, gurme 3. gün gelmeye başlar. Alışveriş ekranı o gün kaç özel müşteri geleceğini yazar.
+
+### Sonsuz mod
+
+Takma adını yazıp “Sonsuz mod” düğmesine bas. Gün ve alışveriş yoktur, iki makine baştan açıktır. Kaçan veya kovayı almayan her müşteri üç candan birini götürür. Servis yaptıkça müşteriler sabırsızlaşır.
+
+İlk beş servisten sonra aceleci ve gurme müşteriler de gelir.
+
+### Sesler ve kayıtlar
 
 Waffle hazır olunca çan çalar, müşterinin sabrı azalınca tik tak sesi gelir. “Ayarlar” menüsünde efektleri ve kafe müziğini açıp kapatabilir, müziğin sesini ayarlayabilirsin. Kafe müziği yerine cihazından bir parça da seçebilirsin. Dosya sunucuya gönderilmez, sayfayı yenilediğinde kafe müziği döner.
 

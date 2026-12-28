@@ -33,6 +33,11 @@ const ON_HEAD = {
   earrings: '<g fill="#ffd45c" stroke-width="2"><circle cx="17" cy="65" r="3.500"/><circle cx="73" cy="65" r="3.500"/></g>',
   gourmet: GLASSES + '<path d="M18 30Q12 7 47 7q34 0 27 21-28-9-56 2Z" fill="#7b2f4b"/><path d="M47 7l3-5"/>',
 };
+// Yüzün önünde ve başın üstünde duran işaretler. Aceleci kızarır, kulaklarından buhar çıkar, gurme burma bıyıklıdır.
+const SIGNS = {
+  hasty: '<g class="steam" fill="#fff"><path d="M4 50q-9 3-12-4-8-1-6-9 2-7 9-5 5-7 11-1 6 6 1 11 1 6-3 8Z"/><path d="M86 50q9 3 12-4 8-1 6-9-2-7-9-5-5-7-11-1-6 6-1 11-1 6 3 8Z"/></g><path d="M25 43l12 5M65 43l-12 5" stroke-width="4"/>',
+  gourmet: '<path d="M45 61q-6-5-11 0-4 3-8-1 2 8 10 7 6 0 9-4 3 4 9 4 8 1 10-7-4 4-8 1-5-5-11 0Z" fill="#492b26" stroke-width="1"/>',
+};
 const OUTFIT = {
   normal: '<path d="M30 82h30M35 89h20" stroke="#fff2c4" stroke-width="4"/>',
   hasty: '<path d="M41 74h8l-2 6 4 11-6 5-6-5 4-11z" fill="#c62f3b" stroke-width="2"/><path d="M9 92v-5h10v5" fill="none"/><rect x="2" y="92" width="24" height="16" rx="3" fill="#8a5530"/>',
@@ -41,7 +46,7 @@ const OUTFIT = {
 
 function person({ skin, hair, hairStyle, shirt, accessory, kind }) {
   const chef = kind === "chef";
-  const sprite = h("span", { class: "sprite", "aria-hidden": "true" });
+  const sprite = h("span", { class: "sprite", "data-kind": kind, "aria-hidden": "true" });
   sprite.innerHTML = `<svg viewBox="0 0 90 120" stroke="#492b26" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
     <ellipse cx="45" cy="113" rx="31" ry="5" fill="#673819" opacity=".23" stroke="none"/>
     <g fill="#433949">
@@ -54,7 +59,7 @@ function person({ skin, hair, hairStyle, shirt, accessory, kind }) {
       ${chef ? OUTFIT.normal : OUTFIT[kind]}
       ${chef ? '<path fill="#d4313e" d="M31 97V81h28v16zM33 70l12 9 12-9z"/>' : ""}
       <g fill="${hair}">${HAIR_BACK[hairStyle] ?? ""}</g>
-      <g fill="${skin}">
+      <g class="face" fill="${skin}">
         <circle cx="17" cy="54" r="7"/><circle cx="73" cy="54" r="7"/>
         <rect x="17" y="21" width="56" height="53" rx="24"/>
       </g>
@@ -63,15 +68,18 @@ function person({ skin, hair, hairStyle, shirt, accessory, kind }) {
       <path d="M33 51v4m24-4v4" stroke-width="5"/>
       <path class="mouth" d="M40 62q5 5 10 0" fill="none"/>
       <path d="M23 60h5m34 0h5" stroke="#ec8364" stroke-width="4"/>
-      ${ON_HEAD[accessory] ?? ""}${ON_HEAD[kind] ?? ""}
+      ${ON_HEAD[accessory] ?? ""}${ON_HEAD[kind] ?? ""}${SIGNS[kind] ?? ""}
       ${chef ? '<path fill="#fffdf4" d="M20 34v-9C3 13 24 1 34 10Q46-4 57 10C77 1 85 22 70 26v8Z"/><path d="M23 27h44" stroke="#decbbb"/>' : ""}
     </g></svg>`;
   return sprite;
 }
 
+/** Alışveriş ekranında özel müşteriyi önceden tanıtan resim. */
+export const portrait = kind => person({ ...lookOf("0100000100".padEnd(26, "0"), kind) });
+
 function speech(ticket) {
   const recipe = h("span", { class:"bubble", "aria-hidden":"true" },
-    h("strong", {}, BUCKETS[ticket.order.bucket_size].split(" ")[0]),
+    h("strong", {}, [CUSTOMERS[ticket.order.customer_type]?.name, BUCKETS[ticket.order.bucket_size].split(" ")[0]].filter(Boolean).join(" · ")),
     h("span", {}, ticket.order.ingredients.map(ingredientIcon)));
   return recipe;
 }

@@ -4,7 +4,7 @@
 
 | Tür | Dosya | Neyi sınar |
 | :--- | :--- | :--- |
-| Birim | `test_game.py`, `test_db.py` | Sipariş üretimi, kova kapasitesi, pişme ve sabır sınırları, stok, sipariş uyumu, ücret ve bahşiş, veritabanı ayarları |
+| Birim | `test_game.py`, `test_db.py` | Sipariş üretimi, kova kapasitesi, pişme ve sabır sınırları, sonsuz modun müşteri planı, stok, sipariş uyumu, ücret ve bahşiş, veritabanı ayarları |
 | Entegrasyon | `test_api.py`, `test_health.py` | API'yi gerçek bir PostgreSQL ile: para, stok, süre, yetki, günlerin ilerlemesi, sıralama. `/health` veritabanı açıkken `200`, ulaşılamazken `503` döner |
 | Ekran dosyaları | `test_web.py` | Sayfanın kullandığı her dosyanın sunulduğu, sunucudaki her malzeme, kova ve geliştirme kodunun ekranda karşılığı olduğu |
 | Tarayıcı | `test_cafe.py` | Oyunun Chrome'da gerçekten oynanabildiği |
@@ -16,10 +16,11 @@
 
 ### Tarayıcı testlerinin kapsamı
 
-- **Oyun akışı:** Beş gün, her gün bir servis, beşinci günün sonunda sıralama. Müşteriye tıklayarak seçim, süresi dolan müşterinin ayrılması, son servisin sonucunun fişten önce görünmesi.
+- **Oyun akışı:** Beş gün, her gün bir servis, alışverişte özel müşterilerin haber verilmesi, beşinci günün sonunda sıralama. Müşteriye tıklayarak seçim, süresi dolan müşterinin ayrılması, son servisin sonucunun fişten önce görünmesi.
 - **Hazırlık:** Çiğ ve yanık waffle, biten stok, dolu kova, son katı çıkarma, çöp kutusu. Müşteri ayrılınca hazırlığın korunması.
 - **Kontroller:** Sürükleyerek malzeme ekleme ve servis, 390 piksel genişlikte dokunarak oynama, yatay taşma olmaması, sepet sıfırlama düğmeleri.
 - **Geliştirmeler:** Uzayan sabır, iki makinenin aynı anda çalışması, hızlı pişirme. Bu testte oyuncunun parası 700 ₺ olarak ayarlanır.
+- **Sonsuz mod:** Üç servis, sayfa yenileme, canların bitmesi, üç kez reddedilen kova, kendi sıralaması ve kayıt yerindeki görünüşü.
 - **Kayıtlar:** Üç oyunun birbirine karışmaması, silmeden önce onay, açık günden çıkış uyarısı, eski sürümdeki oyunun korunması, sunucuda bulunamayan kayıt.
 - **Yönlendirme:** Yalnızca parlayan düğmelerle doğru servis, yanlış malzemenin çıkarılması, stok yetmeyince durması, tezgâhın yerinden oynamaması, hareket azaltma ayarı.
 - **Açılış ve sesler:** Yarım oyunun sürmesi, açık günde doğrudan tezgâha dönüş, sunucu uyanırken bekleme. Çan ve tik tak seslerinin birer kez çalması, ses ayarlarının hatırlanması.
@@ -41,13 +42,13 @@ Son çalıştırma: 29 Aralık 2026
 
 | Dosya | Test | Yerelde geçen | CI'da geçen |
 | :--- | :---: | :---: | :---: |
-| `tests/test_api.py` | 35 | 35 | 35 |
-| `tests/test_db.py` | 4 | 4 | 4 |
-| `tests/test_game.py` | 34 | 34 | 34 |
+| `tests/test_api.py` | 41 | 41 | 41 |
+| `tests/test_db.py` | 5 | 5 | 5 |
+| `tests/test_game.py` | 67 | 67 | 67 |
 | `tests/test_health.py` | 3 | 3 | 3 |
-| `tests/test_web.py` | 5 | 5 | 5 |
-| `tests/test_cafe.py` | 24 | 24 | Atlanır |
-| **Toplam** | **105** | **105** | **81** |
+| `tests/test_web.py` | 6 | 6 | 6 |
+| `tests/test_cafe.py` | 26 | 26 | Atlanır |
+| **Toplam** | **148** | **148** | **122** |
 
 Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı testleri orada atlanır ve yalnızca yerelde çalışır. Sayılar [28 Aralık tarihli `main` koşusuyla](https://github.com/EGF09/kova-kova-waffle/actions/runs/52344126720) karşılaştırıldı. Güncel koşular [Actions sayfasındadır](https://github.com/EGF09/kova-kova-waffle/actions).
 
@@ -66,6 +67,9 @@ Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı test
 | 28 Aralık | Yerel | Düzeltmeden sonra betikle 5 gün masaüstü, 2 gün telefon boyutu | 46 müşterinin hepsine servis yapıldı. 3. gün 123 saniyeden 34 saniyeye indi |
 | 28 Aralık | Canlı | Son sürümde açılış, liderlik tablosu, alışveriş, pişirme ve sayfa yenileme | Tarayıcıda ve sunucuda hata görülmedi |
 | 29 Aralık | Yerel | Betikle bir gün, yalnızca parlayan düğmelere basarak | 5 müşterinin 4'ü memnun ayrıldı. Beşincinin siparişine malzeme kalmamıştı, oyun bunu yazdı |
+| 29 Aralık | Yerel | Sonsuz mod dört ekran boyutunda, canlar bitene kadar | Betik 75 saniyede 16 müşteriye servis yaptı, bırakınca oyun üç kayıpla bitti ve skor sıralamaya girdi |
+| 29 Aralık | Yerel | Aceleci ve gurmenin 3 ve 5. günlerdeki görünüşü, dört ekran boyutunda | Kart, balon ve yüzleri ayırt ediliyor, taşma yok. Bu günlere veritabanından geçildi |
+| 29 Aralık | Yerel | Önceki sürümde açılan oyunla yeni sürüme geçiş | Oyun, stok ve sıralama yerinde kaldı |
 
 ## Bilinen Kısıtlar
 

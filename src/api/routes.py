@@ -242,6 +242,7 @@ def get_catalog() -> dict:
         "fast_bake_range_ms": rules.bake_range_ms([catalog.Upgrade.FAST_MACHINE]),
         "last_day": catalog.LAST_DAY,
         "endless_lives": catalog.ENDLESS_LIVES,
+        "special_customers": catalog.SPECIAL_CUSTOMERS,
     }
 
 

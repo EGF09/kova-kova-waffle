@@ -22,8 +22,8 @@ function sheet(title, ...content) {
   return dialog;
 }
 
-/** loadRanking sıralama öğesini döndürür. Düğme, ready çağrılana kadar kapalı kalır. */
-export function titleScreen(loadRanking) {
+/** rankings sıralama öğelerini döndürür. Düğme, ready çağrılana kadar kapalı kalır. */
+export function titleScreen(rankings) {
   const cafe = restaurant();
   const status = h("p", { class: "title-status", role: "status" });
   const play = h("button", { type: "button", class: "primary play", disabled: true }, "Kafe açılıyor…");
@@ -32,14 +32,9 @@ export function titleScreen(loadRanking) {
   const rows = h("div", { class: "board" });
   const ranking = sheet("Liderlik tablosu", rows);
 
-  async function showRanking() {
-    rows.replaceChildren(h("p", { class: "empty" }, "Sıralama geliyor…"));
+  function showRanking() {
+    rows.replaceChildren(...rankings());
     ranking.showModal();
-    try {
-      rows.replaceChildren(await loadRanking());
-    } catch (error) {
-      rows.replaceChildren(h("p", { class: "empty" }, error.message));
-    }
   }
   const board = h("button", { type: "button", disabled: true, onclick: showRanking }, "Liderlik tablosu");
 

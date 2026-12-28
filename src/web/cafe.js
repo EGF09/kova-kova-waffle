@@ -52,7 +52,6 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     draw();
     refresh();
   }, { "aria-label": (index + 1) + ". makineyi seç" }));
-  const unit = endless ? " puan" : " ₺";
   let selected = null;
   let pending = false;
   let resultUntil = 0;
@@ -185,13 +184,13 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
         sound("win");
         sound("cash", 0.5);
         payday(desk.querySelector(".cup"));
-        const gain = h("span", { class:"profit" }, "+" + result.payment + unit + " · " + result.tip + unit + " bahşiş");
+        const gain = h("span", { class:"profit" }, "+" + result.payment + " ₺ · " + result.tip + " ₺ bahşiş");
         document.body.append(gain);
         setTimeout(() => gain.remove(), 1800);
       }
       tell(result.accepted
-        ? "Servis tamam! " + result.payment + unit + " + " + result.tip + unit + " bahşiş"
-        : "Müşteri kovayı almadı. Siparişte çok fazla hata vardı.", !result.accepted);
+        ? "Servis tamam! " + result.payment + " ₺ + " + result.tip + " ₺ bahşiş"
+        : "Müşteri kovayı almadı. Siparişte çok fazla hata vardı." + (endless ? " Bir can gitti." : ""), !result.accepted);
       await sync();
     } catch (error) {
       if (error.status === 401) return onError(error);
@@ -225,7 +224,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     }
   }
 
-  /** Sonsuz modda her servisten sonra sıradaki müşteriler yeniden planlanır. */
+  /** Servis sıradaki müşterileri öne çeker, sonsuz modda yeniden planlar. */
   function mergeOrders(orders) {
     const fresh = new Map(orders.map(order => [order.id, order]));
     for (const t of tickets.filter(item => !fresh.has(item.order.id))) {
@@ -251,8 +250,13 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     return !active.length && tickets.every(t => t.order.status !== "open" || time >= t.end);
   }
 
+  let shownLives = 0;
   function drawLives() {
     const lives = Math.max(0, catalog.endless_lives - missed);
+    if (lives < shownLives) {
+      play(clock, [{ transform: "none" }, { transform: "scale(1.5)" }, { transform: "none" }], { duration: 500 });
+    }
+    shownLives = lives;
     clock.textContent = "♥".repeat(lives) + "♡".repeat(catalog.endless_lives - lives);
     clock.setAttribute("role", "img");
     clock.setAttribute("aria-label", lives + " can kaldı");
@@ -460,13 +464,19 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     const before = missed;
     missed = countMissed(time);
     updateTickets(time);
-    if (pending) return;
+    if (pending) {
+      // Servis edilen kart kalkınca yerini bu yazı tutar, tezgâh sıçramaz.
+      waiting.hidden = tickets.some(t => !t.card.hidden);
+      waiting.textContent = "Servis ediliyor…";
+      return;
+    }
     const active = tickets.filter(t => !t.card.hidden);
     if (isOver(active, time)) {
       scene.update([], null);
       if (time < resultUntil) {
         waiting.hidden = false;
-        waiting.textContent = "Son müşteri de ayrıldı, fiş hazırlanıyor…";
+        waiting.textContent = endless ? "Canların bitti, sonuç hazırlanıyor…" : "Son müşteri de ayrıldı, fiş hazırlanıyor…";
+        queue.inert = desk.inert = true;
         return;
       }
       close();
@@ -474,7 +484,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       return;
     }
     updateSelection(active);
-    if (endless && missed > before) tell("Bir müşteri kaçtı, bir can gitti!", true);
+    if (endless && missed > before) tell("Müşteri kaçtı, bir can gitti! Hazırlığın tezgâhta duruyor.", true);
     waiting.hidden = !!selected;
     if (!selected) {
       const next = tickets.find(t => t.order.status === "open" && t.start > time);

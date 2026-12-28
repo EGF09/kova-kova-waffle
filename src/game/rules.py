@@ -11,6 +11,7 @@ from src.game.catalog import (
     CAPACITY,
     PATIENCE_FACTORS,
     SAUCES,
+    SPECIAL_CUSTOMERS,
     TIP_FACTORS,
     Bucket,
     Customer,
@@ -65,15 +66,25 @@ def _plan_recipe(customer: Customer, rng: Random) -> tuple[Bucket, list[Ingredie
     return bucket, fixed + rng.sample(extras, size - len(fixed))
 
 
+def _plan_customers(day_number: int, rng: Random) -> list[Customer]:
+    """Özel müşterileri günün rastgele sıralarına yerleştirir."""
+    customers = [Customer.NORMAL] * (4 + day_number)
+    specials = SPECIAL_CUSTOMERS.get(day_number, [])
+    for index, customer in zip(
+        rng.sample(range(len(customers)), len(specials)), specials, strict=True
+    ):
+        customers[index] = customer
+    return customers
+
+
 def generate_orders(day_number: int, upgrades: Collection[str], rng: Random) -> list[PlannedOrder]:
-    """Günler ilerledikçe müşteri sayısı artar, sabır azalır."""
+    """Günler ilerledikçe müşteri sayısı artar, sabır azalır, özel müşteriler çoğalır."""
     patience = 48 - 5 * day_number
     if Upgrade.PATIENT_CUSTOMERS in upgrades:
         patience *= 1.5
 
     gap = arrival_gap(day_number)
-    customers = [Customer.NORMAL] * (4 + day_number)
-    return _schedule(customers, patience, 2.0, (gap, gap + 6), [], rng)
+    return _schedule(_plan_customers(day_number, rng), patience, 2.0, (gap, gap + 6), [], rng)
 
 
 def endless_patience(served: int) -> int:

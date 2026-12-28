@@ -67,6 +67,14 @@ UPGRADE_PRICES = {
 PATIENCE_FACTORS = {Customer.NORMAL: 1, Customer.HASTY: 0.7, Customer.GOURMET: 1}
 TIP_FACTORS = {Customer.NORMAL: 1, Customer.HASTY: 2, Customer.GOURMET: 2}
 
+# Beş günlük oyunda her günün özel müşterileri. Kalan müşteriler normaldir.
+SPECIAL_CUSTOMERS = {
+    2: [Customer.HASTY],
+    3: [Customer.HASTY, Customer.GOURMET],
+    4: [Customer.HASTY] * 2 + [Customer.GOURMET],
+    5: [Customer.HASTY] * 2 + [Customer.GOURMET] * 2,
+}
+
 START_MONEY = 140
 LAST_DAY = 5
 ENDLESS_LIVES = 3

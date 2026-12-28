@@ -90,8 +90,8 @@ export const BUCKETS = { small: "Küçük kova", medium: "Orta kova", large: "B�
 /** Özel müşterilerin sipariş kartındaki adı ve ipucu. */
 export const CUSTOMERS = {
   normal: null,
-  hasty: { name: "Aceleci", hint: "sabrı az, bahşişi yüksek" },
-  gourmet: { name: "Gurme", hint: "hatasız kovaya yüksek bahşiş" },
+  hasty: { name: "Aceleci", hint: "sabrı az, bahşişi yüksek", about: "Az bekler, küçük kova ister. Hızlı servise iki kat bahşiş verir." },
+  gourmet: { name: "Gurme", hint: "hatasız kovaya yüksek bahşiş", about: "Büyük kova, bitter çikolata ve Antep fıstığı ister. Tek hatada bahşiş yok, hatasızda iki kat." },
 };
 
 export const INGREDIENTS = {

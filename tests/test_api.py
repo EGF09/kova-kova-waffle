@@ -283,6 +283,7 @@ def test_catalog_lists_prices(client):
 
     assert catalog["capacity"] == {"small": 3, "medium": 5, "large": 7}
     assert len(catalog["ingredient_prices"]) == 10
+    assert catalog["special_customers"]["3"] == ["hasty", "gourmet"]
 
 
 def open_orders(game):

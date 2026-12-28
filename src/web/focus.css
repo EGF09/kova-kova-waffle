@@ -61,7 +61,28 @@ button.primary { --edge:#7d1f3c }
   border-right:0;
 }
 
-/* Sabrı azalan müşteri */
+/* Etiket kartın üst kenarında durur, kartı uzatıp tezgâhı itmez. */
+.ticket .kind { position:absolute; top:-.8rem; right:.5rem; line-height:1.2 }
+
+/* Aceleci ve gurme müşteri */
+.sprite .face { transition:fill .3s }
+.visitor:not([data-mood=served]) .sprite[data-kind=hasty] .face, .special .sprite[data-kind=hasty] .face { fill:#ec5140 }
+/* Buhar resmin yanına taşar, balon bereyi ve buharı kapatmasın diye yukarıda durur. */
+.sprite[data-kind=hasty] svg { overflow:visible }
+.visitor[data-kind=hasty] .bubble, .visitor[data-kind=gourmet] .bubble { bottom:97% }
+.visitor[data-mood=served] .steam { display:none }
+.visitor[data-kind=hasty] .bubble, .visitor[data-kind=hasty] .bubble::after { border-color:#b3202c }
+.visitor[data-kind=gourmet] .bubble, .visitor[data-kind=gourmet] .bubble::after { border-color:#7b2f4b }
+.visitor[data-kind=hasty] .bubble strong { color:#a01522 }
+.visitor[data-kind=gourmet] .bubble strong { color:#7b2f4b }
+.today { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.6rem; padding:.7rem 1rem; background:#fffaf0; border:2px solid #78432c; border-radius:16px }
+.today h2 { font-size:1.05rem }
+.today ul { display:flex; flex-wrap:wrap; gap:.6rem 1.6rem; flex:1; margin:0; padding:0; list-style:none }
+.special { display:flex; align-items:center; gap:.7rem; flex:1 1 17rem }
+.special .sprite { flex:none; width:54px; height:72px }
+.special strong { display:block }
+
+/* Sabrı azalan müşterinin kartı */
 .ticket.hurry { border-color:#b3202c; background:#fff0ec }
 .ticket.hurry progress { accent-color:#b3202c }
 .ticket.hurry strong { color:#a01522; display:inline-block }
@@ -84,16 +105,22 @@ button.primary { --edge:#7d1f3c }
 }
 @media (max-width:620px) {
   .pantry button { font-size:.85rem }
+  .visitor[data-kind=gourmet] .bubble { bottom:88% } /* İki satırlık balon gün saatine değmesin. */
+  .today h2, .today ul { flex:1 1 100% }
   .desk section > .next::before { display:none } /* Dar düğmede ok yazıya değer. */
+  .cafe .waiting, .cafe .ticket { min-height:7.65rem } /* İki satır malzemeli kartın boyu */
   .ticket.hurry strong { justify-self:start; transform-origin:left }
 }
 @media (prefers-reduced-motion:no-preference) {
   .next::after { animation:ring .7s ease-in-out infinite alternate }
   .desk section > .next::before { animation:nudge .45s ease-in-out infinite alternate }
+  .steam { animation:steam .45s ease-in-out infinite alternate }
   .ticket { animation:ticket-in .35s ease-out }
   .ticket.hurry strong { animation:hurry .4s ease-in-out infinite alternate }
 }
+/* opacity yerine dolgu ve çizgi solar, buhar ayrı katman olmaz. Bir denemede Chrome müşterinin gövdesini çizmemişti. */
+@keyframes steam { from { fill-opacity:.2; stroke-opacity:.2 } }
 @keyframes ring { to { opacity:.25; transform:scale(1.02) } }
 @keyframes nudge { to { transform:translateX(6px) } }
-@keyframes ticket-in { from { opacity:0; transform:translateX(40px) } }
+@keyframes ticket-in { from { opacity:0; transform:translateY(20px) } }
 @keyframes hurry { to { transform:scale(1.18) } }
