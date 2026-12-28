@@ -63,7 +63,8 @@ export function sound(name, after = 0) {
   SOUNDS[name](context, context.destination, context.currentTime + after);
 }
 
-export function soundSettings() {
+/** Ayarlar menüsü. extra, ses ayarlarının altına eklenir. */
+export function settingsMenu(extra) {
   const info = h("small", { role: "status" }, "Kendi müziğini de seçebilirsin. Dosya yalnızca bu sekmede çalar.");
   const fx = h("button", { type: "button", onclick: () => {
     effects = !effects;
@@ -108,6 +109,6 @@ export function soundSettings() {
   }
   applyVolume();
   update();
-  return h("details", { class: "audio-menu" }, h("summary", {}, "♫ Ses"),
-    h("div", {}, fx, toggle, h("label", {}, "Müzik sesi", slider), file, info));
+  return h("details", { class: "audio-menu" }, h("summary", {}, "⚙ Ayarlar"),
+    h("div", {}, fx, toggle, h("label", {}, "Müzik sesi", slider), file, info, extra));
 }

@@ -55,6 +55,11 @@ def cafe(client, clock, monkeypatch):
         browser.close()
 
 
+def resume(page):
+    page.get_by_text("Oyna", exact=True).click()
+    page.get_by_text("Devam et").click()
+
+
 def advance(page, clock, seconds):
     clock.advance(seconds)
     page.clock.fast_forward(seconds * 1000)
@@ -115,13 +120,13 @@ def test_five_days(cafe, clock):
 
 def test_upgrade_effects(cafe, clock):
     # Yalnızca bu test oyuncusunun başlangıç bütçesini artır.
-    key = cafe.evaluate("localStorage.getItem('waffle-token')")
+    key = cafe.evaluate("JSON.parse(localStorage.getItem('waffle-saves')).keys[0]")
     with get_engine().begin() as db:
         db.execute(
             update(Player).where(Player.token_hash == routes.hash_token(key)).values(money=700)
         )
     cafe.reload()
-    cafe.get_by_text("Devam et").click()
+    resume(cafe)
     for i in range(3):
         cafe.locator(".upgrades button").nth(i).click()
         pw.expect(cafe.locator(".upgrades button").nth(i)).to_have_text("Alındı")
@@ -229,7 +234,7 @@ def test_sound_controls(cafe):
     assert fx.inner_text() == "Efektler kapalı"
     fx.click()
     assert fx.inner_text() == "Efektler açık"
-    music = cafe.locator(".audio-menu button").last
+    music = cafe.locator(".audio-menu button").nth(1)
     assert music.inner_text() == "Müzik açık"
     music.click()
     cafe.locator(".audio-menu input[type=range]").fill("15")
@@ -255,7 +260,7 @@ def test_sounds_help_the_player(cafe, clock):
     def heard(frequency):
         return cafe.evaluate("f => window.tones.filter(tone => tone === f).length", frequency)
 
-    cafe.get_by_text("Devam et").click()
+    resume(cafe)
     start(cafe, clock)
     cafe.locator(".bake").click()
     advance(cafe, clock, 2)
@@ -346,7 +351,7 @@ def test_title_screen(cafe, clock):
     cafe.keyboard.press("Escape")
     cafe.set_viewport_size({"width": 360, "height": 640})
     assert cafe.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    cafe.get_by_text("Devam et").click()
+    resume(cafe)
     cafe.locator(".shop").wait_for()
     start(cafe, clock)
     cafe.reload()
@@ -364,4 +369,93 @@ def test_title_waits_for_sleeping_server(cafe):
     cafe.get_by_text("Sunucu uyanıyor", exact=False).wait_for()
     cafe.unroute("**/health")
     cafe.clock.run_for(3000)
-    cafe.get_by_text("Devam et").wait_for()
+    cafe.get_by_text("Oyna", exact=True).wait_for()
+    assert cafe.locator(".play").is_enabled()
+
+
+def new_game(page, slot, nickname):
+    page.locator(".save-list li").nth(slot).get_by_text("Yeni oyun").click()
+    page.locator("#nickname").fill(nickname)
+    page.get_by_text("Oyuna başla").click()
+    page.locator(".shop").wait_for()
+
+
+def open_saves(page):
+    page.locator(".audio-menu summary").click()
+    page.get_by_text("Kayıtlar ve yeni oyun").click()
+
+
+def test_three_saves(cafe, clock):
+    """Üç oyun birbirine karışmaz, dolu kayıt silinmeden yeni oyun açılmaz."""
+    rows = cafe.locator(".save-list li")
+    cafe.locator(".upgrades button").first.wait_for()
+    cafe.get_by_text("Hepsinden birer tane ekle").click()
+    cafe.get_by_text("Yalnızca al").click()
+    cafe.locator(".till").get_by_text("103 ₺").wait_for()
+    open_saves(cafe)
+    rows.nth(0).get_by_text("103 ₺", exact=False).wait_for()
+    new_game(cafe, 1, "İkinci")
+    open_saves(cafe)
+    new_game(cafe, 2, "Üçüncü")
+    cafe.reload()
+    cafe.get_by_text("Oyna", exact=True).click()
+    cafe.get_by_text("Üç kayıt da dolu", exact=False).wait_for()
+    assert cafe.get_by_text("Yeni oyun", exact=True).count() == 0
+    cafe.set_viewport_size({"width": 360, "height": 640})
+    assert cafe.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    rows.nth(0).get_by_text("Devam et").click()
+    cafe.locator(".till").get_by_text("103 ₺").wait_for()
+
+    open_saves(cafe)
+    rows.nth(1).get_by_text("Sil").click()
+    cafe.get_by_text("Vazgeç").click()
+    assert rows.nth(1).get_by_text("İkinci").is_visible()
+    rows.nth(1).get_by_text("Sil").click()
+    cafe.get_by_text("Kaydı sil").click()
+    rows.nth(1).get_by_text("Boş").wait_for()
+    assert rows.nth(0).get_by_text("TubaTest").is_visible()
+    assert rows.nth(2).get_by_text("Üçüncü").is_visible()
+
+
+def test_leaving_open_day_asks_first(cafe, clock):
+    """Açık günden çıkış onay ister. Çıkılan günün fişi başka oyunun üstüne açılmaz."""
+    start(cafe, clock)
+    open_saves(cafe)
+    cafe.get_by_text("Vazgeç").click()
+    assert cafe.locator(".cafe").is_visible()
+    open_saves(cafe)
+    cafe.get_by_text("Kayıtlara git").click()
+    cafe.get_by_text("gün açık, süre işliyor", exact=False).wait_for()
+    new_game(cafe, 1, "Yeni")
+    advance(cafe, clock, 300)
+    advance(cafe, clock, 5)
+    assert cafe.locator(".shop").is_visible()
+    open_saves(cafe)
+    cafe.locator(".save-list li").first.get_by_text("Devam et").click()
+    cafe.locator(".receipt").wait_for()
+
+
+def test_old_save_is_kept(cafe):
+    """Tek kayıtlı sürümde başlayan oyun 1. kayda geçer."""
+    cafe.evaluate("""() => {
+        const { keys } = JSON.parse(localStorage.getItem("waffle-saves"));
+        localStorage.clear();
+        localStorage.setItem("waffle-token", keys[0]);
+    }""")
+    cafe.reload()
+    resume(cafe)
+    cafe.locator(".shop").wait_for()
+    assert cafe.evaluate("localStorage.getItem('waffle-token')") is None
+
+
+def test_missing_save_can_be_replaced(cafe):
+    cafe.evaluate("""localStorage.setItem(
+        "waffle-saves", JSON.stringify({ last: 0, keys: ["silinmis", null, null] }))""")
+    cafe.reload()
+    cafe.get_by_text("Oyna", exact=True).click()
+    cafe.get_by_text("Kayıt bulunamadı").wait_for()
+    cafe.get_by_text("Sil", exact=True).click()
+    cafe.get_by_text("Kaydı sil").click()
+    cafe.wait_for_function("document.querySelectorAll('.save-list .free').length === 3")
+    new_game(cafe, 0, "Baştan")
