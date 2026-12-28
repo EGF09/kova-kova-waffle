@@ -2,15 +2,29 @@
 
 ## Test Stratejisi
 
-- **Birim testleri:** Veritabanı adresi ve eksik ayar kontrollerinin yanında sipariş üretimini, kapasiteyi, pişme ve sabır sınırlarını, stok yeterliliğini, sipariş uyumunu ve bahşişi sınar.
-- **Entegrasyon testleri:** API'yi gerçek bir PostgreSQL ile dener. `/health` uç noktasının veritabanı açıkken `200`, ulaşılamazken `503` döndüğü ve ana sayfanın açıldığı doğrulanır. Oyun API'sinde para, stok, süre, yetki, günlerin ilerlemesi ve sıralama denenir. Testler ayrı bir veritabanı şemasında çalışır, saat testin içinden ilerletilir.
-- **Eş zamanlılık testi:** Aynı siparişe aynı anda 5 servis isteği gönderilir, yalnızca birinin para kazandırdığı doğrulanır. Satır kilidi geçici olarak kaldırıldığında bu test başarısız oldu, yani kilidi gerçekten denetliyor.
-- **Ekran dosyaları:** Sayfanın kullandığı bütün dosyaların sunulduğu ve sunucudaki her malzeme, kova ve geliştirme kodunun ekranda karşılığı olduğu doğrulanır.
-- **Konteyner kontrolü:** CI'daki ayrı bir iş projeyi `docker compose` ile başlatır ve `/health` adresini çağırır.
+| Tür | Dosya | Neyi sınar |
+| :--- | :--- | :--- |
+| Birim | `test_game.py`, `test_db.py` | Sipariş üretimi, kova kapasitesi, pişme ve sabır sınırları, stok, sipariş uyumu, ücret ve bahşiş, veritabanı ayarları |
+| Entegrasyon | `test_api.py`, `test_health.py` | API'yi gerçek bir PostgreSQL ile: para, stok, süre, yetki, günlerin ilerlemesi, sıralama. `/health` veritabanı açıkken `200`, ulaşılamazken `503` döner |
+| Ekran dosyaları | `test_web.py` | Sayfanın kullandığı her dosyanın sunulduğu, sunucudaki her malzeme, kova ve geliştirme kodunun ekranda karşılığı olduğu |
+| Tarayıcı | `test_cafe.py` | Oyunun Chrome'da gerçekten oynanabildiği |
+| Konteyner | CI'daki `docker` işi | Projenin `docker compose` ile başladığı ve `/health` adresinin yanıt verdiği |
 
-Yeni özelliklerin testleri aynı PR içinde yazılır.
+- Testler ayrı bir veritabanı şemasında çalışır. Saat testin içinden ilerletilir, bu yüzden süreye bağlı testler beklemeden biter.
+- **Eş zamanlılık:** Aynı siparişe aynı anda 5 servis isteği gönderilir, yalnızca biri para kazandırır. Satır kilidi geçici olarak kaldırıldığında bu test başarısız oldu, yani kilidi gerçekten denetliyor.
+- Yeni özelliklerin testleri aynı PR içinde yazılır.
+
+### Tarayıcı testlerinin kapsamı
+
+- **Oyun akışı:** Beş gün, her gün bir servis, beşinci günün sonunda sıralama. Müşteriye tıklayarak seçim, süresi dolan müşterinin ayrılması, son servisin sonucunun fişten önce görünmesi.
+- **Hazırlık:** Çiğ ve yanık waffle, biten stok, dolu kova, son katı çıkarma, çöp kutusu. Müşteri ayrılınca hazırlığın korunması.
+- **Kontroller:** Sürükleyerek malzeme ekleme ve servis, 390 piksel genişlikte dokunarak oynama, yatay taşma olmaması, sepet sıfırlama düğmeleri.
+- **Geliştirmeler:** Uzayan sabır, iki makinenin aynı anda çalışması, hızlı pişirme. Bu testte oyuncunun parası 700 ₺ olarak ayarlanır.
+- **Açılış ve sesler:** Yarım oyunun sürmesi, açık günde doğrudan tezgâha dönüş, sunucu uyanırken bekleme. Çan ve tik tak seslerinin birer kez çalması, ses ayarlarının hatırlanması.
 
 ## Çalıştırma Komutları
+
+Hazırlık adımları [README](../README.md#geliştirme) içindedir.
 
 ```bash
 docker compose up -d --wait db
@@ -21,42 +35,42 @@ DATABASE_URL=postgresql://waffle@localhost:5433/waffle pytest -v
 
 ## Test Sonuçları
 
-Son yerel çalıştırma: 28 Aralık 2026
+Son çalıştırma: 28 Aralık 2026
 
-| Dosya | Test | Geçen | Kalan |
+| Dosya | Test | Yerelde geçen | CI'da geçen |
 | :--- | :---: | :---: | :---: |
-| `tests/test_api.py` | 35 | 35 | 0 |
-| `tests/test_db.py` | 4 | 4 | 0 |
-| `tests/test_health.py` | 3 | 3 | 0 |
-| `tests/test_game.py` | 34 | 34 | 0 |
-| `tests/test_web.py` | 5 | 5 | 0 |
-| `tests/test_cafe.py` | 15 | 15 | 0 |
-| **Toplam** | **96** | **96** | **0** |
+| `tests/test_api.py` | 35 | 35 | 35 |
+| `tests/test_db.py` | 4 | 4 | 4 |
+| `tests/test_game.py` | 34 | 34 | 34 |
+| `tests/test_health.py` | 3 | 3 | 3 |
+| `tests/test_web.py` | 5 | 5 | 5 |
+| `tests/test_cafe.py` | 15 | 15 | Atlanır |
+| **Toplam** | **96** | **96** | **81** |
 
-28 Aralık 2026 tarihinde Chrome ve Playwright ile dört ekran testi çalıştırıldı. Tarayıcı istekleri FastAPI TestClient üzerinden PostgreSQL test şemasına yönlendirildi. Tarayıcı ve sunucu saatleri birlikte ilerletildi. Her gün bir sipariş servis edildi, kalan müşterilerin süresi geçirildi ve beşinci gün takma ad sıralamada doğrulandı.
+Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı testleri orada atlanır ve yalnızca yerelde çalışır. Sayılar [28 Aralık tarihli `main` koşusuyla](https://github.com/EGF09/kova-kova-waffle/actions/runs/52344126720) karşılaştırıldı. Güncel koşular [Actions sayfasındadır](https://github.com/EGF09/kova-kova-waffle/actions).
 
-Restoran testinde üç müşteri, müşteriye tıklayarak kart seçimi, aşçının istasyon değiştirmesi ve süresi biten müşterilerin ayrılması doğrulandı. Diğer iki testte çiğ ve yanık waffle, biten stok, kapasite, son katı çıkarma ve 390 piksel genişlikte yatay taşma kontrol edildi. Geliştirme testinde oyuncunun başlangıç bütçesi test şemasında 700 ₺ olarak ayarlandı. Üç geliştirme arayüzden satın alındı. Uzayan sabır, iki makinenin eş zamanlı çalışması ve hızlı pişirme doğrulandı.
+**Kod kalitesi:** Ruff uyarı vermiyor. SonarCloud `main` dalında hata, güvenlik açığı ve kod tekrarı bulmadı, 9 küçük düzen uyarısı verdi. Dokuzu da bu raporla aynı PR'da giderildi.
 
-Canlı deneme: 27 Aralık 2026'da canlı adreste gerçek saatle bir oyun günü oynandı, 2. gün başlatıldı ve 14 kural ihlali ile hata durumu denendi. Hepsi beklenen sonucu verdi. İlk denemede siparişler geç kalmış göründü, nedeni denemeyi yapan bilgisayarın saatinin 56 saniye geri olmasıydı. Bu yüzden ekranın sunucu saatini kullanması mimari belgesine eklendi.
+**Kurulum denemesi (28 Aralık):** Depo boş bir klasöre indirildi ve README adımları Windows'ta sırayla uygulandı. `docker compose up --build` ile uygulama açıldı, `/health` `200` döndü. Python 3.14 ile geliştirme ortamı kuruldu, `uvicorn` çalıştı ve bütün testler geçti.
 
-Ekran denemesi: 27 Aralık 2026'da yerel ortamda, tarayıcıda 1440 ve 390 piksel genişlikte giriş, alışveriş, geliştirme satın alma, 1. ve 5. gün, gün sonu fişi ve sıralama denendi. Servis düğmesine bir betik bastı. 2, 3 ve 4. günler oynanmadı, kayıtları denemeyi kısaltmak için veritabanına elle eklendi.
+### Elle ve betikle yapılan denemeler
 
-Chrome testleri sürükleyerek malzeme eklemeyi, seçili müşteri dışındaki bir müşteriye servisi, doğru serviste kazanç bildirimini, efekt tercihinin korunmasını ve 390 piksel genişlikte dokunarak oynamayı doğrular. Ses kalitesi ve kullanıcı müzik dosyasının çalınması bu testlere dahil değildir.
-
-Müşteri gelmeden pişirmeye başlama, müşteri ayrılınca hazırlığın korunması ve çöp kutusuyla yalnızca etkin makinenin temizlenmesi Chrome ile doğrulandı. API testi, müşterinin gelişinden önce pişirilmeye başlanan waffle’ın servis edilebildiğini doğruladı.
-
-Açılış ekranı: Chrome testleri yarım oyunun açılıştan sürmesini, açık günde doğrudan tezgâha dönülmesini ve sunucu uyanırken düğmenin kapalı kalmasını sınar.
-
-Sesler: Chrome testi çanın waffle hazır olunca, tik tak sesinin sabır azalınca birer kez çaldığını ve ses ayarlarının yenilemeden sonra korunduğunu sınar. Seslerin kulağa nasıl geldiği elle dinlenerek seçildi.
-
-Denge denemesi: 28 Aralık 2026'da önceki sürüm canlıda gerçek saatle bir betikle 5 gün oynandı, 35 müşterinin 34'üne servis yapıldı. Müşteri aralarında uzun boşluklar, ilk gün yetersiz malzeme ve eksik kovaya tam ücret görüldü. Düzeltmeden sonra yerelde 5 gün masaüstü, 2 gün telefon boyutunda oynandı: 3. gün 123 saniyeden 34 saniyeye indi, 46 müşterinin hepsine servis yapıldı. Betik bir insandan hızlıdır, zorluk gerçek oyuncularla ayrıca denenmelidir.
-
-Güncel CI sonuçları: https://github.com/EGF09/kova-kova-waffle/actions
+| Tarih | Ortam | Ne denendi | Sonuç |
+| :--- | :--- | :--- | :--- |
+| 27 Aralık | Canlı | Gerçek saatle bir gün, 14 kural ihlali ve hata durumu | Hepsi beklenen yanıtı verdi. Siparişler önce geç görünüyordu, nedeni bilgisayar saatinin 56 saniye geri olmasıydı. Ekran bu yüzden sunucu saatini kullanır |
+| 27 Aralık | Yerel | 1440 ve 390 piksel genişlikte giriş, alışveriş, 1. ve 5. gün, fiş ve sıralama | Sorun çıkmadı. 2, 3 ve 4. günler oynanmadı, kayıtları elle eklendi |
+| 28 Aralık (kayıt) | Canlı | Tuba, TubaTest adıyla otomatik 5 gün, önceki sürüm | 35 müşteri, 2.094 ₺ kazanç |
+| 28 Aralık | Canlı | Betikle 5 gün, gerçek saatle | 35 müşterinin 34'üne servis yapıldı. Uzun boşluklar, ilk gün yetersiz malzeme ve eksik kovaya tam ücret görüldü |
+| 28 Aralık | Yerel | Düzeltmeden sonra betikle 5 gün masaüstü, 2 gün telefon boyutu | 46 müşterinin hepsine servis yapıldı. 3. gün 123 saniyeden 34 saniyeye indi |
+| 28 Aralık | Canlı | Son sürümde açılış, liderlik tablosu, alışveriş, pişirme ve sayfa yenileme | Tarayıcıda ve sunucuda hata görülmedi |
 
 ## Bilinen Kısıtlar
 
-- Önceki sürüm canlıda TubaTest adıyla otomatik oynandı. Beş günde 35 müşteri ve 2.094 ₺ kazanç doğrulandı. Yeni sürükleme ve ses kontrolleri yalnızca yerelde sınandı.
-- Tarayıcı testleri Chrome ve Playwright gerektirir. Varsayılan CI paketlerinde Playwright olmadığı için bu on beş test atlanır.
-- Pişme süresini tarayıcı bildirir. Sunucu yalnızca geçen süreden uzun olmadığını denetler (ADR-01).
-- Entegrasyon testleri çalışan bir PostgreSQL ister, veritabanı yoksa ilgili test başarısız olur.
-- Test istemcisi, kullanılan `httpx` paketinin ileride değişeceğine dair bir uyarı veriyor. Sonuçları etkilemiyor.
+- Tarayıcı testleri CI'da çalışmaz. Ekranı değiştiren bir PR'dan önce yerelde çalıştırılmalıdır.
+- Son sürüm gerçek bir telefonda denenmedi. Telefon denemeleri Chrome'un 390 piksel genişliğindeki görünümüyle yapıldı. Safari ve Firefox denenmedi.
+- Seslerin çaldığı otomatik sınanır, kulağa nasıl geldiği dinlenerek seçildi. Oyuncunun kendi müzik dosyası testlere dahil değildir.
+- Denemeleri yapan betik insandan hızlıdır. Zorluk gerçek oyuncularla ayrıca denenmelidir.
+- Pişme süresini tarayıcı bildirir. Sunucu yalnızca geçen süreden uzun olmadığını denetler ([ADR-01](02_ARCHITECTURE.md)).
+- Ücretsiz sunucu 15 dakika kullanılmazsa uyur, ilk açılış yaklaşık 1 dakika sürebilir. Ücretsiz veritabanının süresi 26 Ocak 2027'de dolar.
+- Entegrasyon testleri çalışan bir PostgreSQL ister, veritabanı yoksa başarısız olur.
+- Test istemcisi, `httpx` paketinin ileride değişeceğine dair bir uyarı verir. Sonuçları etkilemez.

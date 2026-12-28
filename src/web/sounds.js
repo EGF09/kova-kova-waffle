@@ -54,7 +54,8 @@ function unlock() {
 document.addEventListener("click", unlock, true);
 document.addEventListener("visibilitychange", () => {
   if (!context) return;
-  void (document.hidden ? context.suspend() : context.resume());
+  if (document.hidden) context.suspend();
+  else context.resume();
 });
 
 export function sound(name, after = 0) {

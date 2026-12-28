@@ -1,9 +1,18 @@
 # Kova Kova Waffle
 
 ## Proje Özeti
-Kova waffle siparişlerini yetiştirmeye çalıştığınız, tarayıcıda oynanan bir kafe oyunu. Waffle'ı doğru sürede pişirir, kovayı müşterinin istediği malzemelerle doldurur ve sabrı bitmeden servis edersiniz. Oyun geliştirme aşamasındadır.
+Kova waffle siparişlerini yetiştirmeye çalıştığınız, tarayıcıda oynanan bir kafe oyunu. Waffle'ı doğru sürede pişirir, kovayı müşterinin istediği malzemelerle doldurur ve sabrı bitmeden servis edersiniz.
 
-Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsamı [Ürün Gereksinim Dokümanı](docs/01_PRD.md) içinde açıklanır.
+Oyun beş gün sürer. Kazandığınız parayla malzeme ve geliştirme alır, sonunda sıralamaya girersiniz. Süreyi, stoku ve kazancı sunucu hesaplar.
+
+**Teknolojiler:** Python, FastAPI, PostgreSQL, HTML/JavaScript, Docker, GitHub Actions
+
+| Belge | İçerik |
+| :--- | :--- |
+| [Ürün gereksinimleri](docs/01_PRD.md) | Oyunun amacı, kullanıcı hikâyeleri ve kapsamı |
+| [Mimari](docs/02_ARCHITECTURE.md) | Diyagramlar, veritabanı, API, oyun sayıları ve kararlar |
+| [Yapay zekâ günlüğü](docs/03_AI_WORKFLOW.md) | Kullanılan araçlar, istemler ve yaşanan hatalar |
+| [Test raporu](docs/04_TEST_REPORT.md) | Test sonuçları, denemeler ve bilinen kısıtlar |
 
 ## Nasıl oynanır?
 
@@ -23,9 +32,11 @@ Waffle hazır olunca çan çalar, müşterinin sabrı azalınca tik tak sesi gel
 Ücretsiz sunucu 15 dakika kullanılmazsa uyur, ilk açılış yaklaşık 1 dakika sürebilir. Ücretsiz veritabanının süresi 26 Ocak 2027'de dolar.
 
 ## Kurulum ve Çalıştırma
-Docker kurulu olmalıdır.
+Git ve Docker kurulu olmalıdır. 8000 ve 5433 numaralı portlar boş olmalıdır.
 
 ```bash
+git clone https://github.com/EGF09/kova-kova-waffle.git
+cd kova-kova-waffle
 docker compose up --build
 ```
 
@@ -33,11 +44,9 @@ docker compose up --build
 - Sağlık kontrolü: http://localhost:8000/health
 - API'yi tarayıcıdan deneme: http://localhost:8000/docs
 
+Durdurmak için `Ctrl+C`, kayıtları da silmek için `docker compose down -v` kullanın.
+
 ## Geliştirme
-Chrome ile ekran testleri için geliştirme ortamına ayrıca `python -m pip install playwright==1.66.1` kurun. Aşağıdaki test komutunda `pytest tests/test_cafe.py` kullanarak ekran testlerini tek başına çalıştırabilirsiniz. Playwright yoksa pytest bu modülü atlar.
-
-Test ortamını aşağıdaki adımlarla hazırladıktan sonra yalnızca oyun kurallarını sınamak için test komutunda `pytest tests/test_game.py` kullanın. [Mimari belgesi](docs/02_ARCHITECTURE.md) pişirme sürelerini ve kazanç hesabını açıklar.
-
 Python 3.13 veya üstü gerekir. Entegrasyon testleri gerçek bir PostgreSQL kullanır.
 
 ```bash
@@ -48,12 +57,18 @@ cp .env.example .env
 docker compose up -d --wait db
 ```
 
+`uvicorn` da 8000 portunu kullanır. Oyun Docker ile açıksa önce `docker compose stop app` ile durdurun.
+
 | İş | Komut |
 | :--- | :--- |
 | Uygulamayı çalıştırma | `uvicorn src.main:app --reload --env-file .env` |
 | Lint | `ruff check .` ve `ruff format --check .` |
 | Test (Bash) | `DATABASE_URL=postgresql://waffle@localhost:5433/waffle pytest` |
 | Test (PowerShell) | `$env:DATABASE_URL="postgresql://waffle@localhost:5433/waffle"; pytest` |
+| Yalnızca oyun kuralları | Test komutunun sonuna `tests/test_game.py` ekleyin |
+| Yalnızca ekran testleri | Test komutunun sonuna `tests/test_cafe.py` ekleyin |
 | Paket sürümlerini kilitleme | `uv pip compile --universal --python-version 3.13 --generate-hashes requirements.in -o requirements.txt` |
+
+Ekran testleri bilgisayardaki Chrome'u kullanır ve `pip install playwright==1.66.1` ister. Playwright yoksa pytest bu testleri atlar.
 
 Paketler `requirements.in` ve `requirements-dev.in` dosyalarına yazılır, `.txt` dosyaları bu komutla üretilir ve elle değiştirilmez. Paket değişince komut iki dosya için de çalıştırılır.
