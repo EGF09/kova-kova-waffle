@@ -19,7 +19,7 @@ graph LR
 
 | Bölüm | Klasör | Görevi |
 | :--- | :--- | :--- |
-| Oyun ekranı | `src/web/` | Animasyon, pişirme göstergesi, kova doldurma. Para veya skor hesaplamaz. |
+| Oyun ekranı | `src/web/` | `app.js`: giriş, alışveriş, geliştirme, gün sonu ve sıralama. `cafe.js`: açık günün ekranı. `common.js`: API istekleri, sunucu saati, malzeme adları ve çizimleri. Sepet toplamı gibi bilgileri gösterir, para ve skorda sunucunun sonucu geçerlidir. |
 | API | `src/main.py`, `src/api/` | İstekleri doğrular, zamanı tutar, sonucu kaydeder. |
 | Oyun kuralları | `src/game/` | Kapasite, pişme, sipariş uyumu, sabır, stok ve kazanç. Veritabanını ve saati bilmez, değerleri parametre olarak alır. |
 | Veritabanı erişimi | `src/db/` | Tablolar ve sorgular. |
@@ -29,6 +29,14 @@ graph LR
 Uygulama ve veritabanı Render'da, Frankfurt bölgesinde çalışır. Ayarlar `render.yaml` dosyasındadır. `main` dalındaki değişiklik CI yeşilse kendiliğinden yayınlanır. Veritabanı internete kapalıdır, adresini uygulamaya Render ortam değişkeni olarak verir.
 
 ### Bir siparişin akışı
+
+Pişirme göstergesi ve sipariş kartı aynı `ovenDisplay` sonucunu kullanır. Böylece hızlı makine de dahil olmak üzere iki gösterge aynı anda durum değiştirir.
+
+`restaurant.js` açık siparişleri tezgâhta bekleyen müşteriler olarak gösterir. Müşteriye tıklamak aynı numaralı kartı seçer. Aşçı, oyuncunun işlemlerine göre yer değiştirir. Hareketler sipariş süresini veya sunucuya giden servis isteğini geciktirmez. Hareket azaltma tercihi açıksa karakterler doğrudan konumlarına geçer.
+
+Tarayıcı her müşteri için ayrı bir kova ve pişirme durumu tutar. Müşteri değiştirildiğinde pişirme sürer. İkinci makine, aynı anda iki siparişin pişmesine izin verir. Pişme sınırları ve kova kapasiteleri `GET /api/catalog` yanıtından okunur.
+
+Ekran, açık kovalara ayrılan malzemeleri kullanılabilir stoktan geçici olarak düşer. Son kat çıkarılırsa veya müşteri giderse ilgili miktar serbest kalır. Servis sürerken tekrar gönderim engellenir. Sonrasında `GET /api/state` ile stok, kasa ve siparişler yenilenir. Sayfa yenilenirse henüz gönderilmeyen kova ve pişirme ilerlemesi kaybolur.
 
 ```mermaid
 sequenceDiagram

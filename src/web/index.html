@@ -4,9 +4,25 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Kova Kova Waffle</title>
+    <meta name="description" content="Waffle'ı pişir, kovayı doldur, müşterinin sabrı bitmeden yetiştir.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Grandstander:wght@800&display=swap&subset=latin-ext">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="cafe.css">
+    <link rel="stylesheet" href="restaurant.css">
+    <script type="module" src="app.js"></script>
   </head>
   <body>
-    <h1>Kova Kova Waffle</h1>
-    <p>Kafe hazırlanıyor, oyun yakında burada.</p>
+    <header class="awning">
+      <p class="sign">Kova Kova Waffle</p>
+      <dl class="till" id="till" hidden></dl>
+    </header>
+    <p class="notice" id="notice" role="alert" hidden></p>
+    <main id="screen" tabindex="-1">
+      <p class="opening">Kafe açılıyor…</p>
+    </main>
+    <noscript>Oyunu oynamak için tarayıcınızda JavaScript açık olmalı.</noscript>
   </body>
 </html>
