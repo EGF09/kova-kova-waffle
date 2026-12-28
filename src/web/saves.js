@@ -65,11 +65,11 @@ export function savesScreen({ onPlay, onNew }) {
 
   async function load() {
     try {
-      const states = await Promise.all(saves.keys().map(loadSave));
+      const states = await Promise.all(saves.keys().map((key) => loadSave(key)));
       hint.textContent = states.includes(null)
         ? "Oyunun kendiliğinden kaydedilir. Kayıtlar yalnızca bu tarayıcıda görünür."
         : "Üç kayıt da dolu. Yeni oyun için önce birini sil.";
-      list.replaceChildren(...states.map(card));
+      list.replaceChildren(...states.map((state, slot) => card(state, slot)));
     } catch (error) {
       hint.textContent = error.message;
       list.replaceChildren(h("li", {}, h("button", { type: "button", class: "primary", onclick: load }, "Tekrar dene")));
