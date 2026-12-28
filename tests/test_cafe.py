@@ -131,3 +131,24 @@ def test_upgrade_effects(cafe, clock):
     assert "Makine dolu" in cafe.locator(".feedback").inner_text()
     advance(cafe, clock, 2)
     assert cafe.get_by_text("Makineden al!", exact=True).count() == 2
+
+
+def test_restaurant(cafe, clock):
+    start(cafe, clock)
+    advance(cafe, clock, 25)
+    visitors = cafe.locator(".visitor:not(.leaving)")
+    assert visitors.count() == 3
+    cafe.get_by_role("button", name="2. müşteriyi seç").click()
+    assert cafe.locator(".ticket:visible").nth(1).get_attribute("aria-pressed") == "true"
+    chef = cafe.locator(".chef")
+    assert chef.get_attribute("data-station") == "guest"
+    cafe.locator(".bake").click()
+    assert chef.get_attribute("data-station") == "oven"
+    cafe.locator(".sizes button").first.click()
+    assert chef.get_attribute("data-station") == "pantry"
+    advance(cafe, clock, 20)
+    assert cafe.get_by_role("button", name="1. müşteriyi seç").count() == 0
+    cafe.emulate_media(reduced_motion="reduce")
+    advance(cafe, clock, 13)
+    assert cafe.get_by_role("button", name="2. müşteriyi seç").count() == 0
+    assert visitors.count() <= 3

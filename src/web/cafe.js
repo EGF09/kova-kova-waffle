@@ -1,4 +1,5 @@
 import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, now } from "./common.js";
+import { restaurant } from "./restaurant.js";
 
 const button = (text, onclick, props = {}) => h("button", { type: "button", onclick, ...props }, text);
 const seconds = (ms) => Math.max(0, Math.ceil(ms / 1000));
@@ -13,6 +14,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   let pending = false;
   let stopped = false;
   const queue = h("div", { class: "queue" });
+  const scene = restaurant();
   const desk = h("div", { class: "desk" });
   const message = h("p", { role: "status", class: "feedback" });
   const clock = h("span", { class: "day-clock" });
@@ -29,12 +31,12 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     const card = button("", () => {
       if (pending || selected === ticket) return;
       selected = ticket;
+      scene.approach(ticket);
       tell("");
       draw();
       refresh();
     }, { class: "ticket", hidden: true });
     card.append(
-      h("span", { class: "guest", "aria-hidden": "true" }, ["👩🏽‍🦱","👨🏻‍🦰","👵🏼","🧑🏽","👩🏻"][index % 5]),
       h("span", { class: "ticket-title" }, "#" + (index + 1) + " · " + BUCKETS[order.bucket_size], time),
       patience,
       h("span", { class: "recipe" }, order.ingredients.map(code =>
@@ -51,7 +53,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   });
   root.replaceChildren(
     h("div", { class: "shift" }, h("h1", {}, day.day_number + ". gün"), clock),
-    queue, waiting, message, desk,
+    scene.room, queue, waiting, message, desk,
   );
 
   const baking = () => tickets.filter(t => !t.card.hidden && t.baking !== null);
@@ -64,12 +66,14 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     }
     if (available(code) <= 0) return tell(INGREDIENTS[code] + " bitti veya başka kovada.", true);
     selected.layers.push(code);
+    scene.move("pantry");
     tell("");
     draw();
   }
 
   function cook() {
     const t = selected;
+    scene.move("oven");
     if (t.baking === null) {
       if (baking().length >= machines) return tell("Makine dolu. Önce pişen waffle’ı al.", true);
       t.baking = now();
@@ -94,6 +98,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     if (!t.size || !t.layers.length) return tell("Kova seç ve malzeme ekle.", true);
     if (t.baked === null) return tell("Önce tam pişmiş waffle’ı makineden al.", true);
     pending = true;
+    scene.approach(t);
     draw();
     try {
       const result = await api("/orders/" + t.order.id + "/serve", {
@@ -172,6 +177,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       () => {
         if (t.layers.length > catalog.capacity[code]) return tell("Bu kova için önce kat çıkar.", true);
         t.size = code;
+        scene.move("pantry");
         tell("");
         draw();
       }, { "aria-pressed": String(code === t.size) },
@@ -219,6 +225,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     if (pending) return;
     const active = tickets.filter(t => !t.card.hidden);
     if (!active.length && tickets.every(t => t.order.status !== "open" || time >= t.end)) {
+      scene.update([], null);
       close();
       onDayOver();
       return;
@@ -226,9 +233,11 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     if (selected === null || !active.includes(selected)) {
       if (selected?.order.status === "open") tell("Müşterinin sabrı bitti.", true);
       selected = active[0] ?? null;
+      if (!selected) scene.move("till");
       if (selected || desk.childElementCount) draw();
     } else if (released) draw();
     for (const t of active) t.card.setAttribute("aria-pressed", String(selected === t));
+    scene.update(active, selected);
     waiting.hidden = !!selected;
     if (!selected) {
       const next = tickets.find(t => t.order.status === "open" && t.start > time);
@@ -238,6 +247,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   }
   function close() {
     stopped = true;
+    scene.close();
     clearInterval(timer);
   }
   const timer = setInterval(refresh, 100);
