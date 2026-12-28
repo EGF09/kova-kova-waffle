@@ -26,9 +26,10 @@ Kurulum yapmadan tarayıcıda oynamak isteyen, kısa turları ve zaman yönetimi
 2. **Siparişler.** Aynı anda en fazla üç müşteri bekler. Her kartta istenen kova boyu, malzemeler ve sabır çubuğu görünür. Sabrı tükenen müşteriye servis yapılamaz. 2. günden itibaren aceleci, 3. günden itibaren gurme müşteriler de gelir. Görünüşleri ve kartları tiplerini belli eder, alışveriş ekranı o gün kaçının geleceğini yazar.
 3. **Pişirme ve doldurma.** Gösterge çiğ, tam pişmiş ve yanık durumlarını gösterir. Oyuncu küçük, orta veya büyük kovaya sırasıyla en fazla 3, 5 veya 7 malzeme ekleyebilir. Seçili siparişe göre sıradaki düğme parlar. Stok siparişe yetmiyorsa bu yazıyla belirtilir.
 4. **Servis.** Çiğ veya yanık waffle, kapasite aşımı ve yetersiz stok durumunda oyun nedeni gösterir. Sipariş, süre kaldığı sürece düzeltilebilir. Eksik veya yanlış malzeme ücreti ve bahşişi düşürür. Siparişten çok farklı bir kovayı müşteri reddeder. Bu durumda malzemeler harcanır, oyuncu para kazanmaz ve sipariş kapanır.
-5. **Gün sonu.** Süre dolduğunda veya açık sipariş kalmadığında gün biter. Özet ekranı kazancı, mutlu müşteri sayısını ve kaçan müşteri sayısını gösterir.
+5. **Gün sonu.** Süre dolduğunda veya açık sipariş kalmadığında gün biter. Özet ekranı kazancı, mutlu ve kaçan müşteri sayısını, her müşterinin yıldızını ve restoran puanının nasıl değiştiğini gösterir.
 6. **Sıralama.** Beş günü tamamlayan oyunlar toplam kazanca göre sıralanır. Alışveriş için harcanan para eldeki bakiyeyi azaltır. Sıralamada sunucunun hesapladığı toplam kazanç kullanılır.
 7. **Sonsuz mod.** Oyuncu isterse günler ve alışveriş olmadan, sınırsız malzemeyle oynar. Kaçan veya kovayı almayan üç müşteriden sonra oyun biter. Kazançlar ayrı bir sıralamada gösterilir.
+8. **Restoran puanı.** Müşteri, siparişin doğruluğuna ve bekleme süresine göre 1-5 yıldız verir. Yıldızların ortalaması restoranın puanıdır. Beş günlük oyunda puan gün sonunda değişir, ertesi günün müşteri sayısını ve kova ücretini etkiler. Alışveriş ekranı o gün kaç müşteri beklendiğini yazar. Sonsuz modda puan her müşteriden sonra değişir ve yalnızca ücreti etkiler. Sıralamada kazancın yanında görünür.
 
 | Seçenek | İlk sürümde bulunacaklar |
 | :--- | :--- |

@@ -54,6 +54,8 @@ class Order(Base):
     payment: Mapped[int] = mapped_column(default=0)
     tip: Mapped[int] = mapped_column(default=0)
     served_at: Mapped[datetime | None]
+    # Kaçan müşterinin yıldızı baştan yazılır, servis bunu değiştirir. Eski siparişlerde boştur.
+    stars: Mapped[int | None]
 
 
 class Stock(Base):

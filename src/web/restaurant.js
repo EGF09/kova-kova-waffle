@@ -87,14 +87,15 @@ function speech(ticket) {
 const GOODBYE = { served: "Harika!", rejected: "Yanlış sipariş…" };
 
 /** Ayrılan müşterinin son sözünü ve yüzünü gösterir. */
-function sayGoodbye(guest, status) {
+function sayGoodbye(guest, { status, stars }) {
   const accepted = status === "served";
   guest.disabled = true;
   guest.classList.add("leaving", "walking");
   guest.dataset.mood = status;
   guest.setAttribute("aria-hidden", "true");
   guest.querySelector("b").textContent = accepted ? "♥" : "!";
-  guest.querySelector(".bubble").textContent = GOODBYE[status] ?? "Çok bekledim!";
+  guest.querySelector(".bubble").replaceChildren(GOODBYE[status] ?? "Çok bekledim!",
+    h("span", { class: "stars" }, "★".repeat(stars ?? 0)));
   if (!accepted) guest.querySelector(".mouth").setAttribute("d", "M40 65q5-6 10 0");
 }
 
@@ -126,7 +127,7 @@ export function restaurant(onCook) {
     for (const [ticket, guest] of guests) {
       if (active.includes(ticket)) continue;
       guests.delete(ticket);
-      sayGoodbye(guest, ticket.order.status);
+      sayGoodbye(guest, ticket.order);
       if (reduced.matches) guest.remove();
       else guest.addEventListener("animationend", event => {
         if (event.animationName === "exit-cafe") guest.remove();

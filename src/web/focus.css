@@ -5,7 +5,6 @@
   --edge:#c39a72;
   position:relative;
   box-shadow:0 4px var(--edge);
-  transition:transform .08s, box-shadow .08s;
 }
 :where(button:not(.visitor, .counter-iron, .iron, .ticket)):where(:enabled:active) {
   transform:translateY(3px);
@@ -65,7 +64,6 @@ button.primary { --edge:#7d1f3c }
 .ticket .kind { position:absolute; top:-.8rem; right:.5rem; line-height:1.2 }
 
 /* Aceleci ve gurme müşteri */
-.sprite .face { transition:fill .3s }
 .visitor:not([data-mood=served]) .sprite[data-kind=hasty] .face, .special .sprite[data-kind=hasty] .face { fill:#ec5140 }
 /* Buhar resmin yanına taşar, balon bereyi ve buharı kapatmasın diye yukarıda durur. */
 .sprite[data-kind=hasty] svg { overflow:visible }
@@ -81,6 +79,14 @@ button.primary { --edge:#7d1f3c }
 .special { display:flex; align-items:center; gap:.7rem; flex:1 1 17rem }
 .special .sprite { flex:none; width:54px; height:72px }
 .special strong { display:block }
+
+/* Restoran puanı */
+.till { display:flex; gap:1.1rem }
+.rating dd { font-weight:800; font-size:1.1rem; color:#ffe08a; white-space:nowrap }
+.stars { color:#a65612; white-space:nowrap }
+.receipt li { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 4.5rem 3rem }
+.ranking li { grid-template-columns:2.25rem minmax(0,1fr) auto auto; column-gap:.9rem }
+.visitor .bubble > .stars { display:block; font-size:1rem; line-height:1 }
 
 /* Sabrı azalan müşterinin kartı */
 .ticket.hurry { border-color:#b3202c; background:#fff0ec }
@@ -105,6 +111,10 @@ button.primary { --edge:#7d1f3c }
 }
 @media (max-width:620px) {
   .pantry button { font-size:.85rem }
+  .till { gap:.5rem }
+  .receipt li { font-size:.9rem; column-gap:.4rem }
+  .till dt { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } /* Yer dar, adları ekran okuyucu okur. */
+  .rating dd { font-size:.95rem }
   .visitor[data-kind=gourmet] .bubble { bottom:88% } /* İki satırlık balon gün saatine değmesin. */
   .today h2, .today ul { flex:1 1 100% }
   .desk section > .next::before { display:none } /* Dar düğmede ok yazıya değer. */
@@ -112,6 +122,8 @@ button.primary { --edge:#7d1f3c }
   .ticket.hurry strong { justify-self:start; transform-origin:left }
 }
 @media (prefers-reduced-motion:no-preference) {
+  :where(button:not(.visitor, .counter-iron, .iron, .ticket)) { transition:transform .08s, box-shadow .08s }
+  .sprite .face { transition:fill .3s }
   .next::after { animation:ring .7s ease-in-out infinite alternate }
   .desk section > .next::before { animation:nudge .45s ease-in-out infinite alternate }
   .steam { animation:steam .45s ease-in-out infinite alternate }

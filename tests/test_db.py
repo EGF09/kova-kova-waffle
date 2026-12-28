@@ -40,6 +40,7 @@ def test_old_tables_get_new_columns():
         order_id, player_id = order.id, player.id
     with engine.begin() as connection:
         connection.exec_driver_sql("ALTER TABLE orders DROP COLUMN customer_type")
+        connection.exec_driver_sql("ALTER TABLE orders DROP COLUMN stars")
         connection.exec_driver_sql("ALTER TABLE players DROP COLUMN mode")
 
     create_tables(engine)
@@ -48,4 +49,5 @@ def test_old_tables_get_new_columns():
     assert "customer_type" in {column["name"] for column in inspect(engine).get_columns("orders")}
     with Session(engine) as db:
         assert db.get_one(Order, order_id).customer_type == "normal"
+        assert db.get_one(Order, order_id).stars is None
         assert db.get_one(Player, player_id).mode == "classic"

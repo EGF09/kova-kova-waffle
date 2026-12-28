@@ -94,6 +94,9 @@ export const CUSTOMERS = {
   gourmet: { name: "Gurme", hint: "hatasız kovaya yüksek bahşiş", about: "Büyük kova, bitter çikolata ve Antep fıstığı ister. Tek hatada bahşiş yok, hatasızda iki kat." },
 };
 
+/** 3.5 → "★ 3,5". Puan sisteminden önceki oyunlarda puan yoktur. */
+export const ratingText = (rating) => rating === null ? "—" : "★ " + rating.toFixed(1).replace(".", ",");
+
 export const INGREDIENTS = {
   milk_chocolate: "Sütlü çikolata",
   white_chocolate: "Beyaz çikolata",

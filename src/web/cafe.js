@@ -191,6 +191,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       });
       if (stopped) return;
       customer.order.status = result.accepted ? "served" : "rejected";
+      customer.order.stars = result.stars;
       resultUntil = now() + RESULT_MS;
       Object.assign(t, emptyStation());
       onChange(result.money);
@@ -216,6 +217,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       if (stopped) return;
       if (updated.day.day_number !== day.day_number) return location.reload();
       state.stock = updated.stock;
+      state.rating = updated.rating;
       onChange(updated.money);
       // Servis sıradaki müşterileri öne çekebilir, süreler sunucudan yenilenir.
       day.ends_at = updated.day.ends_at;
@@ -225,6 +227,18 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       close();
       desk.replaceChildren(button("Stoku yeniden yükle", () => location.reload()));
       tell("Güncel stok alınamadı. Devam etmek için yeniden yükle.", true);
+    }
+  }
+
+  /** Sonsuz modda kaçan müşteri puanı hemen düşürür. Yanıt gelmezse sonraki servis günceller. */
+  async function updateRating() {
+    try {
+      const updated = await api("/state");
+      if (stopped || pending) return;
+      state.rating = updated.rating;
+      onChange(updated.money);
+    } catch {
+      // Puan yalnızca gösterimdir, oyun sürer.
     }
   }
 
@@ -488,7 +502,10 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       return;
     }
     updateSelection(active);
-    if (endless && missed > before) tell("Müşteri kaçtı, bir can gitti! Hazırlığın tezgâhta duruyor.", true);
+    if (endless && missed > before) {
+      tell("Müşteri kaçtı, bir can gitti! Hazırlığın tezgâhta duruyor.", true);
+      void updateRating();
+    }
     waiting.hidden = !!selected;
     if (!selected) {
       const next = tickets.find(t => t.order.status === "open" && t.start > time);
