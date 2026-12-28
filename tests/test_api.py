@@ -8,7 +8,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import OperationalError
 
 from src.db import get_engine, get_session
-from src.db.models import Order
+from src.db.models import Order, Player, Stock
 from src.main import app
 from tests.conftest import Game
 
@@ -237,6 +237,12 @@ def test_other_players_order_is_not_found(stocked, client, clock):
     assert_error(Game(client, clock, "Tuba").serve(order), 404, "ORDER_NOT_FOUND")
 
 
+def set_open_stars(stars):
+    """Kaçacak müşteriler bu yıldızı verir."""
+    with get_engine().begin() as connection:
+        connection.execute(update(Order).where(Order.status == "open").values(stars=stars))
+
+
 def play_all_days(game, serve_count):
     for _ in range(5):
         game.start_day()
@@ -244,6 +250,7 @@ def play_all_days(game, serve_count):
             order = game.state()["day"]["orders"][index]
             game.wait_for(order)
             assert game.serve(order).status_code == 200
+        set_open_stars(4)  # düşük puandan iflas etmesin
         game.finish_day()
 
 
@@ -442,3 +449,141 @@ def test_leaderboard_shows_rating(client, clock):
     assert rating() == 2.2
     set_all_stars(None)  # Puan sisteminden önceki oyunlar
     assert rating() is None
+
+
+def set_resources(money, **stock):
+    with get_engine().begin() as connection:
+        connection.execute(update(Player).values(money=money))
+        connection.execute(update(Stock).values(quantity=0))
+        for item, quantity in stock.items():
+            connection.execute(
+                update(Stock).where(Stock.ingredient == item).values(quantity=quantity)
+            )
+
+
+def test_two_low_rated_days_bankrupt_the_cafe(stocked, client):
+    stocked.start_day()
+    assert stocked.state()["rating_warning"] is False
+    stocked.finish_day()
+    state = stocked.state()
+    assert (state["bankrupt"], state["rating_warning"]) == (None, True)
+
+    stocked.start_day()
+    assert stocked.state()["bankrupt"] is None
+    stocked.finish_day()
+    state = stocked.state()
+    assert (state["bankrupt"], state["rating_warning"]) == ("rating", False)
+    assert state["game_finished"]
+    assert_error(stocked.post("/days"), 409, "BANKRUPT")
+    purchase = {"ingredient": "kiwi", "quantity": 1}
+    assert_error(stocked.post("/stock/purchases", purchase), 409, "BANKRUPT")
+    assert_error(stocked.post("/upgrades", {"upgrade": "patient_customers"}), 409, "BANKRUPT")
+
+
+def test_rating_of_exactly_three_counts_as_low(stocked):
+    for expected in (None, "rating"):
+        stocked.start_day()
+        set_all_stars(3)
+        stocked.finish_day()
+        assert (stocked.state()["rating"], stocked.state()["bankrupt"]) == (3.0, expected)
+
+
+def test_good_day_resets_the_low_rating_count(stocked):
+    stocked.start_day()
+    stocked.finish_day()
+    assert stocked.state()["rating_warning"]
+
+    stocked.start_day()
+    set_all_stars(4)
+    stocked.finish_day()
+    assert (stocked.state()["rating"], stocked.state()["rating_warning"]) == (3.7, False)
+
+    stocked.start_day()
+    stocked.finish_day()
+    state = stocked.state()
+    assert state["rating"] <= 3
+    assert (state["bankrupt"], state["rating_warning"]) == (None, True)
+
+
+def test_days_before_ratings_do_not_bankrupt(stocked):
+    stocked.start_day()
+    stocked.finish_day()
+    set_all_stars(None)
+    assert stocked.state()["rating_warning"] is False
+    stocked.start_day()
+    stocked.finish_day()
+    state = stocked.state()
+    assert (state["bankrupt"], state["rating_warning"]) == (None, True)
+
+
+def test_last_day_never_bankrupts(stocked, client):
+    for day in range(1, 6):
+        stocked.start_day()
+        if day < 5:
+            set_all_stars(5)
+        else:
+            set_all_stars(1)
+            set_resources(0)
+        stocked.finish_day()
+    state = stocked.state()
+    assert state["rating"] < 3
+    assert (state["game_finished"], state["bankrupt"]) == (True, None)
+    assert "Ege" in [row["nickname"] for row in client.get("/api/leaderboard").json()]
+
+
+def test_no_money_and_no_stock_bankrupts_between_days(stocked):
+    stocked.start_day()
+    set_open_stars(5)
+    stocked.finish_day()
+    set_resources(1)
+    assert stocked.state()["bankrupt"] == "money"
+    set_resources(2)  # en ucuz malzeme 2 lira
+    assert stocked.state()["bankrupt"] is None
+    set_resources(0, kiwi=1)
+    assert stocked.state()["bankrupt"] is None
+
+
+def test_day_closes_at_once_when_nobody_can_be_served(stocked, clock):
+    set_resources(0)
+    order = stocked.start_day()[0]
+    state = stocked.state()
+    assert state["day"]["is_over"]
+    assert (state["bankrupt"], state["rating"]) == ("money", 2.0)
+    assert state["day"]["ends_at"] == state["server_time"]
+    stocked.wait_for(order)
+    assert_error(stocked.serve(order), 409, "BANKRUPT")
+    clock.advance(600)
+    assert (stocked.state()["bankrupt"], stocked.state()["rating"]) == ("money", 2.0)
+
+
+def test_serving_a_customer_saves_a_broke_player(stocked):
+    set_resources(0)
+    with get_engine().begin() as connection:
+        connection.execute(update(Stock).values(quantity=5))
+    order = stocked.start_day()[0]
+    assert stocked.state()["day"]["is_over"] is False
+    stocked.wait_for(order)
+    assert stocked.serve(order).json()["accepted"]
+    state = stocked.state()
+    assert (state["day"]["is_over"], state["bankrupt"]) == (False, None)
+
+
+def test_refused_bucket_can_bankrupt_a_broke_player(stocked):
+    order = stocked.start_day()[0]
+    set_resources(0, kiwi=1)
+    stocked.wait_for(order)
+    wrong = ["kiwi"]
+    if len(order["ingredients"]) == 2 and "kiwi" in order["ingredients"]:
+        wrong = []
+        set_resources(0)
+    assert stocked.serve(order, ingredients=wrong).json()["accepted"] is False
+    assert stocked.state()["bankrupt"] == "money"
+
+
+def test_bankrupt_game_is_not_on_the_leaderboard(client, clock):
+    runner = Game(client, clock, "Batan")
+    for _ in range(2):
+        runner.start_day()
+        runner.finish_day()
+    assert runner.state()["bankrupt"] == "rating"
+    assert "Batan" not in [row["nickname"] for row in client.get("/api/leaderboard").json()]

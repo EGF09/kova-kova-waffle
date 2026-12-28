@@ -263,8 +263,20 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     return tickets.filter(t => t.order.status === "rejected" || (t.order.status === "open" && time >= t.end)).length;
   }
 
+  /** Parası ve kullanabileceği malzemesi biten büfeyi sunucu müşteri varken de kapatır. */
+  function closedEarly(time) {
+    return !endless && time >= Date.parse(day.ends_at) && tickets.some(t => t.order.status === "open" && time < t.end);
+  }
+
+  function overText(time) {
+    if (endless) return "Canların bitti, sonuç hazırlanıyor…";
+    if (closedEarly(time)) return "Paran ve kullanabileceğin malzemen bitti, büfe kapanıyor…";
+    return "Son müşteri de ayrıldı, fiş hazırlanıyor…";
+  }
+
   function isOver(active, time) {
     if (endless) return missed >= catalog.endless_lives;
+    if (closedEarly(time)) return true;
     return !active.length && tickets.every(t => t.order.status !== "open" || time >= t.end);
   }
 
@@ -493,7 +505,8 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       scene.update([], null);
       if (time < resultUntil) {
         waiting.hidden = false;
-        waiting.textContent = endless ? "Canların bitti, sonuç hazırlanıyor…" : "Son müşteri de ayrıldı, fiş hazırlanıyor…";
+        waiting.textContent = overText(time);
+        for (const t of tickets) t.card.hidden = true;
         queue.inert = desk.inert = true;
         return;
       }

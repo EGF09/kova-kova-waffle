@@ -4,8 +4,8 @@
 
 | Tür | Dosya | Neyi sınar |
 | :--- | :--- | :--- |
-| Birim | `test_game.py`, `test_db.py` | Sipariş üretimi, kova kapasitesi, pişme ve sabır sınırları, sonsuz modun müşteri planı, stok, sipariş uyumu, ücret ve bahşiş, yıldız ve restoran puanının sınır değerleri, veritabanı ayarları |
-| Entegrasyon | `test_api.py`, `test_health.py` | API'yi gerçek bir PostgreSQL ile: para, stok, süre, yetki, günlerin ilerlemesi, sıralama, puanın ne zaman değiştiği ve neyi etkilediği. `/health` veritabanı açıkken `200`, ulaşılamazken `503` döner |
+| Birim | `test_game.py`, `test_db.py` | Sipariş üretimi, kova kapasitesi, pişme ve sabır sınırları, sonsuz modun müşteri planı, stok, sipariş uyumu, ücret ve bahşiş, yıldız ve restoran puanının sınır değerleri, iflas anı, veritabanı ayarları |
+| Entegrasyon | `test_api.py`, `test_health.py` | API'yi gerçek bir PostgreSQL ile: para, stok, süre, yetki, günlerin ilerlemesi, sıralama, puanın ne zaman değiştiği ve neyi etkilediği, iki iflas kuralı ve iflas etmemesi gereken durumlar. `/health` veritabanı açıkken `200`, ulaşılamazken `503` döner |
 | Ekran dosyaları | `test_web.py` | Sayfanın kullandığı her dosyanın sunulduğu, sunucudaki her malzeme, kova ve geliştirme kodunun ekranda karşılığı olduğu |
 | Tarayıcı | `test_cafe.py` | Oyunun Chrome'da gerçekten oynanabildiği |
 | Konteyner | CI'daki `docker` işi | Projenin `docker compose` ile başladığı ve `/health` adresinin yanıt verdiği |
@@ -21,6 +21,7 @@
 - **Kontroller:** Sürükleyerek malzeme ekleme ve servis, 390 piksel genişlikte dokunarak oynama, yatay taşma olmaması, sepet sıfırlama düğmeleri.
 - **Geliştirmeler:** Uzayan sabır, iki makinenin aynı anda çalışması, hızlı pişirme. Bu testte oyuncunun parası 700 ₺ olarak ayarlanır.
 - **Sonsuz mod:** Üç servis, sayfa yenileme, canların bitmesi, üç kez reddedilen kova, kendi sıralaması ve kayıt yerindeki görünüşü.
+- **İflas:** Uyarının ilk düşük günden sonra çıkması, ikinci düşük günde oyunun bitmesi ve kayıt listesindeki görünüşü, para ve malzeme bitince günün beklemeden kapanması.
 - **Kayıtlar:** Üç oyunun birbirine karışmaması, silmeden önce onay, açık günden çıkış uyarısı, eski sürümdeki oyunun korunması, sunucuda bulunamayan kayıt.
 - **Yönlendirme:** Yalnızca parlayan düğmelerle doğru servis, yanlış malzemenin çıkarılması, stok yetmeyince durması, tezgâhın yerinden oynamaması, hareket azaltma ayarı.
 - **Açılış ve sesler:** Yarım oyunun sürmesi, açık günde doğrudan tezgâha dönüş, sunucu uyanırken bekleme. Çan ve tik tak seslerinin birer kez çalması, ses ayarlarının hatırlanması.
@@ -42,13 +43,13 @@ Son çalıştırma: 29 Aralık 2026
 
 | Dosya | Test | Yerelde geçen | CI'da geçen |
 | :--- | :---: | :---: | :---: |
-| `tests/test_api.py` | 45 | 45 | 45 |
+| `tests/test_api.py` | 55 | 55 | 55 |
 | `tests/test_db.py` | 5 | 5 | 5 |
-| `tests/test_game.py` | 91 | 91 | 91 |
+| `tests/test_game.py` | 97 | 97 | 97 |
 | `tests/test_health.py` | 3 | 3 | 3 |
 | `tests/test_web.py` | 6 | 6 | 6 |
-| `tests/test_cafe.py` | 26 | 26 | Atlanır |
-| **Toplam** | **176** | **176** | **150** |
+| `tests/test_cafe.py` | 28 | 28 | Atlanır |
+| **Toplam** | **194** | **194** | **166** |
 
 Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı testleri orada atlanır ve yalnızca yerelde çalışır. Güncel koşular [Actions sayfasındadır](https://github.com/EGF09/kova-kova-waffle/actions).
 
@@ -72,6 +73,8 @@ Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı test
 | 29 Aralık | Yerel | Önceki sürümde açılan oyunla yeni sürüme geçiş | Oyun, stok ve sıralama yerinde kaldı |
 | 29 Aralık | Yerel | Restoran puanı: aynı geçiş, ardından iki mod dört ekran boyutunda | Eski oyun ve sıralama yerinde kaldı, eski skorların puanı “—” göründü. Taşma ve tarayıcı hatası yok |
 | 29 Aralık | Benzetim | Puanın zorluğa etkisi, dört oyuncu hızı, her birinde 800 oyun | Hızlı oyuncu 5. günde ortalama 10 müşterinin %96'sına yetişti. Orta hızda, geliştirme almadan toplam kazanç 1.540 ₺'den 1.740 ₺'ye çıktı |
+| 29 Aralık | Yerel | İflas: önceki sürümden geçiş, ardından uyarı, kapanış ve iflas ekranları dört ekran boyutunda | Eski oyun ve sıralama yerinde kaldı. Taşma ve tarayıcı hatası yok. Süreler ve stok veritabanından değiştirildi |
+| 29 Aralık | Benzetim | Puandan iflas, dört oyuncu hızı, her birinde 600 oyun | Hızlı ve orta oyuncu hiç iflas etmedi. Yavaş oyuncunun geliştirme almadan %63'ü, alınca %4'ü iflas etti. Çok yavaş oyuncu hep iflas etti |
 
 ## Bilinen Kısıtlar
 

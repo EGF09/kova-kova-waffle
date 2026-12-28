@@ -247,3 +247,27 @@ def test_rating_changes_customer_count(rating, count):
 def test_rating_changes_payment_but_not_tip(rating, payment):
     result = rules.evaluate(Bucket.SMALL, LAYERS, Bucket.SMALL, LAYERS, 1, rating=rating)
     assert (result.payment, result.tip) == (payment, 9)
+
+
+def test_bucket_can_be_served_with_half_of_the_ingredients():
+    wanted = ("milk_chocolate", "kiwi", "banana", "hazelnut")
+    assert rules.can_serve({"kiwi": 1, "banana": 5}, wanted)
+    assert not rules.can_serve({"kiwi": 9}, wanted)
+
+
+KIWI = ("milk_chocolate", "kiwi")
+NUTS = ("dark_chocolate", "hazelnut")
+
+
+@pytest.mark.parametrize(
+    "stock,waiting,seconds",
+    [
+        ({"kiwi": 0}, [(KIWI, 30)], 0),  # malzeme yok
+        ({"kiwi": 1}, [(NUTS, 30)], 0),  # malzeme var ama kimseye yaramaz
+        ({"kiwi": 1}, [(KIWI, 20), (NUTS, 30)], 20),  # son umut 20 saniye sonra gider
+        ({"kiwi": 1}, [(NUTS, 20), (KIWI, 30)], None),  # sona kalan servis edilebilir
+        ({"kiwi": 1}, [], None),  # kalan malzeme yarına yarayabilir
+    ],
+)
+def test_broke_player_closes_when_the_last_chance_leaves(stock, waiting, seconds):
+    assert rules.broke_after(stock, waiting) == seconds

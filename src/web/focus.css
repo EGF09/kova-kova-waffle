@@ -80,6 +80,9 @@ button.primary { --edge:#7d1f3c }
 .special .sprite { flex:none; width:54px; height:72px }
 .special strong { display:block }
 
+/* İflas uyarısı */
+.risk { grid-column:1/-1; padding:.7rem 1rem; color:#7d1027; background:#fff2e2; border:2px solid #bb375b; border-radius:16px }
+
 /* Restoran puanı */
 .till { display:flex; gap:1.1rem }
 .rating dd { font-weight:800; font-size:1.1rem; color:#ffe08a; white-space:nowrap }

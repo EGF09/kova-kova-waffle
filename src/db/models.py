@@ -24,6 +24,8 @@ class Player(Base):
     money: Mapped[int]
     total_earned: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime]
+    # Parası biten oyuncunun servis edebileceği son müşterinin ayrılacağı an. Gün o anda kapanır.
+    broke_at: Mapped[datetime | None]
 
 
 class GameDay(Base):

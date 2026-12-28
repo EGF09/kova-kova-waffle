@@ -35,6 +35,15 @@ Her müşteri 1 ile 5 arasında yıldız verir. Hata yapmak ve bekletmek yıldı
 
 Beş günlük oyunda puan gün sonunda değişir. Yüksek puan ertesi gün daha çok müşteri getirir ve kova ücretini en fazla %20 artırır, düşük puan ikisini de azaltır. Sonsuz modda puan her müşteriden sonra değişir ve yalnızca ücreti etkiler. Sıralama kazanca göredir, puan yanında görünür.
 
+### İflas
+
+Beş günlük oyun iki durumda erken biter:
+
+- **Para bitti:** Malzeme alacak paran kalmadıysa ve elindekiyle hiçbir müşteriye servis yapamıyorsan büfe hemen kapanır.
+- **Puan düşük:** Restoran puanın iki gün üst üste 3 veya altında kalırsa büfe iflas eder. İlk düşük günden sonra oyun seni uyarır.
+
+Son günü tamamlayan oyuncu iflas etmez. Sıralamaya yalnızca beş günü bitiren oyunlar girer.
+
 ### Sonsuz mod
 
 Takma adını yazıp “Sonsuz mod” düğmesine bas. Gün ve alışveriş yoktur, iki makine baştan açıktır. Kaçan veya kovayı almayan her müşteri üç candan birini götürür. Servis yaptıkça müşteriler sabırsızlaşır.

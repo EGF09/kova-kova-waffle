@@ -81,6 +81,7 @@ erDiagram
         int money
         int total_earned
         datetime created_at
+        datetime broke_at
     }
     GAME_DAYS {
         uuid id PK
@@ -120,7 +121,8 @@ erDiagram
 - `ORDERS.status` değerleri: `open`, `served`, `rejected`. Süresi dolan sipariş ayrıca işaretlenmez, `expires_at` değerinden anlaşılır.
 - `ORDERS.customer_type` değerleri: `normal`, `hasty`, `gourmet`.
 - `ORDERS.stars` sipariş açılırken 1 yazılır, servis bunu değiştirir. Böylece kaçan müşteri de 1 yıldız vermiş olur. Restoran puanı saklanmaz, ayrılan müşterilerin yıldızlarından hesaplanır.
-- `mode`, `customer_type` ve `stars` sonradan eklendi. Uygulama ilk istekte `ADD COLUMN IF NOT EXISTS` ile eski tabloları tamamlar. Eski kayıtlar `classic` ve `normal` olur, `stars` boş kalır ve puana girmez.
+- `PLAYERS.broke_at`, parası biten oyuncunun servis edebileceği son müşterinin ayrılacağı andır. Gün açılınca ve her servisten sonra yeniden hesaplanır. Gün o anda kapanır, kalan müşteriler kaçmış sayılır. Puandan iflas saklanmaz, yıldızlardan hesaplanır.
+- `mode`, `customer_type`, `stars` ve `broke_at` sonradan eklendi. Uygulama ilk istekte `ADD COLUMN IF NOT EXISTS` ile eski tabloları tamamlar. Eski kayıtlar `classic` ve `normal` olur, `stars` ve `broke_at` boş kalır, yıldızsız günler puana ve iflasa sayılmaz.
 - Sonsuz mod oyunu tek bir `GAME_DAYS` kaydıdır, `STOCK` kaydı yoktur.
 - `STOCK.quantity` ve `PLAYERS.money` sıfırın altına düşemez, bunu veritabanı kısıtı da engeller.
 - Para tam sayı olarak tutulur.
@@ -134,14 +136,16 @@ Oyuncu oluşturulunca rastgele bir anahtar verilir. Sıralama, katalog, sağlık
 | `GET /health` | Uygulama ve veritabanı durumu | `503` veritabanına ulaşılamıyor |
 | `GET /api/catalog` | Fiyatlar, kapasiteler, pişme aralıkları ve her günün özel müşterileri. Ekran bu sayıları ayrıca yazmaz. | - |
 | `POST /api/players` | Takma adla yeni oyun. `mode` verilmezse `classic` | `422` geçersiz takma ad |
-| `GET /api/state` | Para, stok, geliştirmeler, gün, siparişler, restoran puanı (`rating`) ve sıradaki günün müşteri sayısı (`next_customers`) | `401` geçersiz anahtar |
+| `GET /api/state` | Para, stok, geliştirmeler, gün, siparişler, restoran puanı (`rating`) sıradaki günün müşteri sayısı (`next_customers`), iflas nedeni (`bankrupt`: `money`, `rating` veya `null`) ve iflas uyarısı (`rating_warning`) | `401` geçersiz anahtar |
 | `POST /api/stock/purchases` | Malzeme satın alma (gün başlamadan) | `409 NO_SHOP` sonsuz modda, `409 NOT_ENOUGH_MONEY`, `409 DAY_IN_PROGRESS` |
 | `POST /api/upgrades` | Geliştirme satın alma (gün başlamadan) | `409 NO_SHOP` sonsuz modda, `409 NOT_ENOUGH_MONEY`, `409 ALREADY_OWNED`, `409 DAY_IN_PROGRESS` |
-| `POST /api/days` | Sıradaki günü başlatma | `409 DAY_IN_PROGRESS`, `409 GAME_FINISHED` |
+| `POST /api/days` | Sıradaki günü başlatma | `409 DAY_IN_PROGRESS`, `409 GAME_FINISHED`, `409 BANKRUPT` |
 | `POST /api/orders/{id}/serve` | Siparişi servis etme | Aşağıdaki tablo |
 | `GET /api/leaderboard?mode=` | `classic` 5 günü tamamlayanlar, `endless` canları bitenler. Toplam kazanca göre. `rating`, puan sisteminden önceki oyunlarda `null` olur | - |
 
-Gün, süresi dolunca veya açık sipariş kalmayınca biter. Sonsuz mod, üçüncü müşteri kaçınca veya kovayı almayınca biter. Bunun için ayrı bir istek yoktur.
+İflastan sonra alışveriş istekleri de `409 BANKRUPT` döner.
+
+Gün, süresi dolunca, açık sipariş kalmayınca veya oyuncu `broke_at` anına gelince biter. Sonsuz mod, üçüncü müşteri kaçınca veya kovayı almayınca biter. Bunun için ayrı bir istek yoktur.
 
 5 günlük oyunda her servisten sonra `pull_forward` gelecek müşterileri öne çeker. Hiçbir müşteri gecikmez, sabır süresi değişmez ve aynı anda en fazla 3 müşteri bekler. Ekran yeni zamanları servisten sonraki `GET /api/state` yanıtından alır.
 
@@ -162,6 +166,7 @@ Gün, süresi dolunca veya açık sipariş kalmayınca biter. Sonsuz mod, üçü
 | `409 ORDER_CLOSED` | Sipariş daha önce kapandı | Hayır |
 | `409 ORDER_EXPIRED` | Müşterinin sabrı bitti | Hayır |
 | `409 GAME_FINISHED` | Sonsuz modda canlar bitti | Hayır |
+| `409 BANKRUPT` | Para ve kullanılabilir malzeme bitti, büfe kapandı | Hayır |
 | `409 OUT_OF_STOCK` | Malzeme yetersiz | Evet |
 | `422 BUCKET_OVERFLOW` | Kova kapasitesi aşıldı | Evet |
 | `422 WAFFLE_RAW` / `422 WAFFLE_BURNT` | Waffle çiğ veya yanık | Evet |
@@ -209,6 +214,7 @@ Sayılar `src/game/` içindedir, zorluk ayarında değişebilir.
 | Müşterinin yıldızı | 5'ten başlar. Her hata, sabrın yarısından azının kalması ve beşte birinden azının kalması birer yıldız düşürür. Servis alan en az 2, kaçan veya kovayı almayan 1 yıldız verir. |
 | Restoran puanı | Yıldızların ortalaması, başta beş tane 3 yıldızlı yorum varmış gibi hesaplanır. 5 günlük oyunda gün bitince, sonsuz modda her müşteriden sonra değişir. |
 | Puanın ücrete etkisi | 1 puanda 0,8, 3 puanda 1, 5 puanda 1,2 katı. Bahşiş değişmez. |
+| İflas | En ucuz malzemeyi alacak para (2) yokken kalan müşterilerin hiçbirine istediği malzemelerin yarısı verilemiyorsa, veya puan iki gün üst üste 3 ve altındaysa. 5. günde iflas yoktur. |
 | Bahşiş | En fazla tam ücretin %30'u. Kalan sabırla azalır, bir hatada yarıya, iki hatada sıfıra iner. |
 | Sonsuz mod | 3 can. Sabır 45 saniye, her 5 serviste 2 saniye azalır, en az 20 saniye. İlk 5 servisten sonra müşterilerin yaklaşık %25'i aceleci, %15'i gurmedir. |
 | Aceleci | Sabır 0,7 katı, küçük kova, bahşiş 2 katı. 2 ve 3. günde 1, 4 ve 5. günde 2 müşteri. |

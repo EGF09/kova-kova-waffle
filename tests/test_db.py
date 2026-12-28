@@ -42,6 +42,7 @@ def test_old_tables_get_new_columns():
         connection.exec_driver_sql("ALTER TABLE orders DROP COLUMN customer_type")
         connection.exec_driver_sql("ALTER TABLE orders DROP COLUMN stars")
         connection.exec_driver_sql("ALTER TABLE players DROP COLUMN mode")
+        connection.exec_driver_sql("ALTER TABLE players DROP COLUMN broke_at")
 
     create_tables(engine)
     create_tables(engine)
@@ -51,3 +52,4 @@ def test_old_tables_get_new_columns():
         assert db.get_one(Order, order_id).customer_type == "normal"
         assert db.get_one(Order, order_id).stars is None
         assert db.get_one(Player, player_id).mode == "classic"
+        assert db.get_one(Player, player_id).broke_at is None
