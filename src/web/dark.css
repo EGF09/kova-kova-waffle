@@ -1,0 +1,81 @@
+/* Koyu tema: gece açık kalan büfe. */
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --ground:#4c382d; --ground-deep:#4b2a2c; --surface:#3a2b23; --card:#2f221c; --edge-line:#8a6248;
+  --accent:#c23f65; --accent-deep:#a12d50; --text:#f8e9d6; --text-soft:#cfb8a2; --line:#544035;
+  --ink:#3a1d14; --chosen:#5c4314; --alert:#4a1c22; --alert-text:#ffc2c6;
+}
+
+/* :where önceliği değiştirmez, her kural açık temadaki karşılığının yerine geçer. */
+:where(:root[data-theme=dark]) {
+  & body { background-color:#1e1512; background-image:radial-gradient(#e992791c 1px, transparent 1.5px) }
+  & .awning { background:#842541 }
+  & .awning::after {
+    --accent:#842541;
+    background:radial-gradient(circle at 50% 0, var(--accent) 1.6rem, transparent 1.65rem) 0 0 / calc(var(--stripe) * 2) 100% repeat-x,
+      radial-gradient(circle at 50% 0, #d9bfa8 1.6rem, transparent 1.65rem) var(--stripe) 0 / calc(var(--stripe) * 2) 100% repeat-x;
+  }
+
+  /* Düğmeler */
+  & button, & input { border-color:#a8866c }
+  & button:disabled { background:#2a1f1a }
+  & :where(button:not(.visitor, .counter-iron, .iron, .ticket)) { --edge:#120b08 }
+  & .audio-menu summary { color:#ffe9cf; background:#4d1628 }
+  & .price, & .endless-row .endless { color:var(--ink) }
+  & .endless-row .endless:enabled { background:#ffda50 }
+  & .board-tabs [aria-pressed=true], & .stations [aria-pressed=true], & .themes [aria-pressed=true] { background:var(--chosen); border-color:#e69b19 }
+
+  /* Kartlar */
+  & .login .board, & .counter, & .upgrades, & .welcome, & .save-list li, & .sheet, & .today,
+  & .cafe section, & .ticket, & .waiting { background:var(--card); border-color:var(--edge-line) }
+  & .save-list .free { background:none }
+  & .free .save-number { color:#f3dfbf; background:#5a4334 }
+  & .ticket[aria-pressed=true], & .sizes [aria-pressed=true] { background:var(--chosen); border-color:#e69b19 }
+  & .risk { color:var(--alert-text); background:var(--alert) }
+
+  /* Giriş ve sıralama */
+  & .login h1 { color:#ffd2a1 }
+  & .login h1 em { color:#ff86a5; text-shadow:0 3px #5c2433 }
+  & .login .board h2, & .endless-row { border-color:#6b5040 }
+  & .guide summary, & .guide li::marker, & .board .ranking li:nth-child(-n+3) .rank { color:#ff9fb6 }
+  & .stars { color:#ffc457 }
+  & .ranking .mine { color:var(--ink) }
+  & .ranking .mine .stars, & .visitor .bubble > .stars { color:#8a4209 }
+  & .board .ranking li.mine:nth-child(n) .rank { color:#8a2345 }
+
+  /* Açılış: ay ışığında deniz */
+  & .title {
+    background:
+      radial-gradient(circle at var(--sun),#fdf3cf 0 var(--sun-size),#fdf3cf2e calc(var(--sun-size) + 1px) calc(var(--sun-size) * 1.35),transparent calc(var(--sun-size) * 1.35 + 1px)),
+      radial-gradient(circle at 12% 18%,#fff 0 1.5px,transparent 2.5px), radial-gradient(circle at 27% 9%,#fff 0 1px,transparent 2px),
+      radial-gradient(circle at 41% 21%,#ffe9b8 0 1.5px,transparent 2.5px), radial-gradient(circle at 63% 8%,#fff 0 1.5px,transparent 2.5px),
+      radial-gradient(circle at 72% 30%,#fff 0 1px,transparent 2px), radial-gradient(circle at 93% 41%,#ffe9b8 0 1.5px,transparent 2.5px),
+      linear-gradient(#121735,#3c3666 calc(100% - var(--cafe) - 4rem),#173d57 0,#24607a calc(100% - var(--cafe) + 1rem),#77593f 0);
+  }
+
+  /* Sahne. Balonlar açık renk kalır, siparişler gece de okunur. */
+  & .restaurant { background-color:#4a3428; background-image:url("restaurant-night.svg") }
+  & .cafe .restaurant { background-image:linear-gradient(#1e151270,#1e151270),url("restaurant-night.svg") }
+  & .cafe .shift { background:var(--card); border-color:var(--edge-line) }
+
+  /* Tezgâh */
+  & .ingredient-icon { filter:drop-shadow(0 0 1px #ffe6c4) }
+  & .feedback { color:#a5e09f }
+  & .feedback.warning { color:var(--alert-text); background:var(--alert) }
+  & .dial::after { background:#fff3e0; outline:1px solid #1e1512 }
+  & .ticket progress { accent-color:#74c480 }
+  & .pantry b { background:#4b392e }
+  & .pantry button { --edge:#120b08; background:#382a22; border-color:#5f4838 }
+  & .pantry .needed { --edge:#8a5a0c; color:var(--ink); background:#ffdf70; border-color:#ffb52e }
+  & .pantry .needed:enabled:hover { background:#ffe896 }
+  & .pantry .needed b { background:#fffaf0 }
+  & .desk .cup-actions button { --edge:#120b08 }
+  & .cup-actions .trash:enabled { color:var(--alert-text); background:var(--alert) }
+  & .desk .primary.idle:enabled { --edge:#120b08; color:#f3bcc8; background:#4a2832; border-color:#7d4555 }
+  & .cup { color:var(--ink) }
+  & button.carried { color:var(--ink); background:#fff4bb }
+  & .drop-here { outline-color:#4fd6ac!important }
+  & .ticket.hurry { border-color:#ff7272; background:var(--alert) }
+  & .ticket.hurry progress { accent-color:#ff7272 }
+  & .ticket.hurry strong { color:var(--alert-text) }
+}

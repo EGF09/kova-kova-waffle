@@ -48,8 +48,8 @@ Son çalıştırma: 29 Aralık 2026
 | `tests/test_game.py` | 97 | 97 | 97 |
 | `tests/test_health.py` | 3 | 3 | 3 |
 | `tests/test_web.py` | 6 | 6 | 6 |
-| `tests/test_cafe.py` | 28 | 28 | Atlanır |
-| **Toplam** | **194** | **194** | **166** |
+| `tests/test_cafe.py` | 30 | 30 | Atlanır |
+| **Toplam** | **196** | **196** | **166** |
 
 Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı testleri orada atlanır ve yalnızca yerelde çalışır. Güncel koşular [Actions sayfasındadır](https://github.com/EGF09/kova-kova-waffle/actions).
 
@@ -75,6 +75,9 @@ Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı test
 | 29 Aralık | Benzetim | Puanın zorluğa etkisi, dört oyuncu hızı, her birinde 800 oyun | Hızlı oyuncu 5. günde ortalama 10 müşterinin %96'sına yetişti. Orta hızda, geliştirme almadan toplam kazanç 1.540 ₺'den 1.740 ₺'ye çıktı |
 | 29 Aralık | Yerel | İflas: önceki sürümden geçiş, ardından uyarı, kapanış ve iflas ekranları dört ekran boyutunda | Eski oyun ve sıralama yerinde kaldı. Taşma ve tarayıcı hatası yok. Süreler ve stok veritabanından değiştirildi |
 | 29 Aralık | Benzetim | Puandan iflas, dört oyuncu hızı, her birinde 600 oyun | Hızlı ve orta oyuncu hiç iflas etmedi. Yavaş oyuncunun geliştirme almadan %63'ü, alınca %4'ü iflas etti. Çok yavaş oyuncu hep iflas etti |
+| 29 Aralık | Yerel | Koyu tema: iki mod 1440, 390 ve 360 piksel genişlikte | Düz zeminli yazıların kontrastı ölçüldü. İlk denemede yazılar koyu kalmıştı, düzeltildikten sonra hepsi yeterli çıktı. Taşma ve tarayıcı hatası yok |
+| 29 Aralık | Yerel ve canlı | Ege'nin denemesinde 1. günün alışveriş ekranında “nullnull” yazısı ve kayan düzen | Uyarı ve özel müşteri olmayan günlerde boş bölümler ekrana yazılıyordu, hata iflas sürümüyle gelmişti. Yerelde düzeltildi, testi eklendi |
+| 29 Aralık | Yerel | Betikle uçtan uca, gerçek saatle: 5 gün koyu temada masaüstü ve açık temada telefon boyutu, sonsuz mod koyu temada telefon boyutu | 82 müşterinin hepsine servis yapıldı. Sayfa yenilenince oyun ve tema korundu. Sonsuz mod üç kayıpla bitti. Bozuk yazı, taşma, tarayıcı hatası ve başarısız istek yok |
 
 ## Bilinen Kısıtlar
 

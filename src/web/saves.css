@@ -27,6 +27,10 @@
 .save-buttons { display:flex; gap:.6rem }
 .sheet .choices { display:grid; grid-template-columns:1fr 1fr; gap:.7rem }
 .audio-menu .to-saves { margin-top:.4rem }
+.themes { display:grid; grid-template-columns:repeat(3,1fr); gap:.4rem }
+.themes span { grid-column:1/-1 }
+.themes button { padding:.35rem; font-size:.9rem }
+.themes [aria-pressed=true] { background:#fff0ba; border-color:#a65612 }
 .awning .audio-menu { z-index:2 } /* Tentenin kenarı açık menüyü örtmesin. */
 .login .back { margin-top:.7rem }
 @media (max-width:620px) {

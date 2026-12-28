@@ -261,6 +261,39 @@ def test_sound_controls(cafe):
     assert cafe.locator(".audio-menu input[type=range]").input_value() == "15"
 
 
+def test_empty_sections_are_not_written(cafe, clock):
+    """Uyarı ve özel müşteri yokken yerlerine "null" yazılmaz, düzen kaymaz."""
+    assert "null" not in cafe.locator("#screen").inner_text()
+    counter = cafe.locator(".counter").bounding_box()
+    upgrades = cafe.locator(".upgrades").bounding_box()
+    assert counter["x"] < upgrades["x"]
+    assert counter["y"] == upgrades["y"]
+    start(cafe, clock)
+    advance(cafe, clock, 600)
+    cafe.locator(".receipt").wait_for()
+    assert "null" not in cafe.locator("#screen").inner_text()
+
+
+def test_theme_choice(cafe):
+    """Seçim yapılmadıysa görünüm cihaza uyar. Yapılan seçim sayfa yenilenince kalır."""
+    root = cafe.locator("html")
+    pw.expect(root).to_have_attribute("data-theme", "light")
+    light = cafe.evaluate("getComputedStyle(document.querySelector('.counter')).backgroundColor")
+    cafe.emulate_media(color_scheme="dark")
+    pw.expect(root).to_have_attribute("data-theme", "dark")
+    dark = cafe.evaluate("getComputedStyle(document.querySelector('.counter')).backgroundColor")
+    assert dark != light
+
+    cafe.locator(".audio-menu summary").click()
+    cafe.locator("[data-theme-choice=light]").click()
+    pw.expect(root).to_have_attribute("data-theme", "light")
+    cafe.emulate_media(color_scheme="light")
+    cafe.locator("[data-theme-choice=dark]").click()
+    cafe.reload()
+    pw.expect(root).to_have_attribute("data-theme", "dark")
+    pw.expect(cafe.locator("[data-theme-choice=dark]")).to_have_attribute("aria-pressed", "true")
+
+
 def test_sounds_help_the_player(cafe, clock):
     """Çan waffle hazır olunca, tik tak sabır azalınca birer kez çalar. Gün melodiyle biter."""
     cafe.evaluate("localStorage.setItem('waffle-music', 'off')")
