@@ -28,6 +28,17 @@ class Upgrade(StrEnum):
     PATIENT_CUSTOMERS = "patient_customers"
 
 
+class Customer(StrEnum):
+    NORMAL = "normal"
+    HASTY = "hasty"
+    GOURMET = "gourmet"
+
+
+class Mode(StrEnum):
+    CLASSIC = "classic"  # beş gün, stok ve alışveriş var
+    ENDLESS = "endless"  # tek uzun gün, malzeme sınırsız, can bitince oyun biter
+
+
 SAUCES = (Ingredient.MILK_CHOCOLATE, Ingredient.WHITE_CHOCOLATE, Ingredient.DARK_CHOCOLATE)
 
 CAPACITY = {Bucket.SMALL: 3, Bucket.MEDIUM: 5, Bucket.LARGE: 7}
@@ -53,5 +64,9 @@ UPGRADE_PRICES = {
     Upgrade.PATIENT_CUSTOMERS: 120,
 }
 
+PATIENCE_FACTORS = {Customer.NORMAL: 1, Customer.HASTY: 0.7, Customer.GOURMET: 1}
+TIP_FACTORS = {Customer.NORMAL: 1, Customer.HASTY: 2, Customer.GOURMET: 2}
+
 START_MONEY = 140
 LAST_DAY = 5
+ENDLESS_LIVES = 3

@@ -32,6 +32,10 @@ summary::-webkit-details-marker { display:none }
 .login h1 em { display:block; color:#bd3558; text-shadow:0 3px #ffc16a; font-style:normal }
 .login .welcome > p { clear:both; font-size:1.02rem; margin:.8rem 0 }
 .login .field-row { max-width:none }
+.endless-row { display:flex; align-items:center; gap:.7rem; margin-top:.7rem; font-size:.9rem }
+.endless-row .endless { flex:none; background:#ffda50 }
+.board-tabs { display:flex; gap:.4rem; margin:.8rem 0 }
+.board-tabs [aria-pressed=true] { background:#fff0ba; border-color:#a65612 }
 .guide summary { margin-top:.9rem; color:#97314c; text-decoration:underline; text-underline-offset:4px }
 .guide ol { padding-left:1.6rem; list-style:decimal; margin-top:.8rem }
 .guide li { padding:.2rem }

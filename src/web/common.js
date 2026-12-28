@@ -87,6 +87,13 @@ export function h(tag, props = {}, ...children) {
 
 export const BUCKETS = { small: "Küçük kova", medium: "Orta kova", large: "Büyük kova" };
 
+/** Özel müşterilerin sipariş kartındaki adı ve ipucu. */
+export const CUSTOMERS = {
+  normal: null,
+  hasty: { name: "Aceleci", hint: "sabrı az, bahşişi yüksek" },
+  gourmet: { name: "Gurme", hint: "hatasız kovaya yüksek bahşiş" },
+};
+
 export const INGREDIENTS = {
   milk_chocolate: "Sütlü çikolata",
   white_chocolate: "Beyaz çikolata",

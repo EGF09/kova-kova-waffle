@@ -1,4 +1,4 @@
-import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, now } from "./common.js";
+import { api, BUCKETS, CUSTOMERS, h, ingredientIcon, INGREDIENTS, now } from "./common.js";
 import { restaurant } from "./restaurant.js";
 import { enableDrag } from "./drag.js";
 import { sound } from "./sounds.js";
@@ -35,6 +35,7 @@ function payday(cup) {
 
 export function openCafe(root, { state, catalog, onChange, onDayOver, onError }) {
   const { day, upgrades } = state;
+  const endless = state.mode === "endless";
   const [ready, limit] = upgrades.includes("fast_machine")
     ? catalog.fast_bake_range_ms : catalog.bake_range_ms;
   const machines = upgrades.includes("second_machine") ? 2 : 1;
@@ -51,6 +52,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     draw();
     refresh();
   }, { "aria-label": (index + 1) + ". makineyi seç" }));
+  const unit = endless ? " puan" : " ₺";
   let selected = null;
   let pending = false;
   let resultUntil = 0;
@@ -71,10 +73,13 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     }
   }
 
-  const tickets = day.orders.map((order, index) => {
+  const tickets = [];
+  function addTicket(order) {
+    const index = tickets.length;
     const patience = h("progress", { max: 1, "aria-label": "Kalan sabır" });
     const time = h("strong");
     const phase = h("small");
+    const kind = CUSTOMERS[order.customer_type];
     const card = button("", () => {
       if (pending || selected === ticket) return;
       selected = ticket;
@@ -83,30 +88,33 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       updateTarget();
       refresh();
     }, { class: "ticket", hidden: true });
-    card.append(
+    card.append(...[
       h("span", { class: "ticket-title" }, "#" + (index + 1) + " · " + BUCKETS[order.bucket_size], time),
+      kind && h("span", { class: "kind " + order.customer_type }, kind.name, h("span", { class: "hint" }, " · " + kind.hint)),
       patience,
       h("span", { class: "recipe" }, order.ingredients.map(code =>
         h("span", { title: INGREDIENTS[code], "aria-label": INGREDIENTS[code] }, ingredientIcon(code)))),
       phase,
-    );
+    ].filter(Boolean));
     queue.append(card);
     card.dataset.ticket = index;
     const ticket = {
       order, card, time, patience, phase, index,
       start: Date.parse(order.arrives_at), end: Date.parse(order.expires_at),
     };
-    return ticket;
-  });
+    tickets.push(ticket);
+  }
+  day.orders.forEach(addTicket);
+  let missed = countMissed(now());
   root.replaceChildren(
-    h("div", { class: "shift" }, h("h1", {}, day.day_number + ". gün"), clock),
+    h("div", { class: "shift" }, h("h1", {}, endless ? "Sonsuz mod" : day.day_number + ". gün"), clock),
     scene.room, queue, waiting, message,
     h("div", { class: "stations", hidden: machines < 2 }, tabs), desk,
   );
 
   const baking = () => stations.filter(t => t.baking !== null);
   const reserved = code => stations.reduce((sum, t) => sum + count(t.layers, code), 0);
-  const available = code => (state.stock[code] ?? 0) - reserved(code);
+  const available = code => endless ? Infinity : (state.stock[code] ?? 0) - reserved(code);
   function add(code) {
     if (pending) return;
     if (!station.size) return tell("Önce kova boyunu seç.", true);
@@ -177,12 +185,12 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
         sound("win");
         sound("cash", 0.5);
         payday(desk.querySelector(".cup"));
-        const gain = h("span", { class:"profit" }, "+" + result.payment + " ₺ · " + result.tip + " ₺ bahşiş");
+        const gain = h("span", { class:"profit" }, "+" + result.payment + unit + " · " + result.tip + unit + " bahşiş");
         document.body.append(gain);
         setTimeout(() => gain.remove(), 1800);
       }
       tell(result.accepted
-        ? "Servis tamam! " + result.payment + " ₺ + " + result.tip + " ₺ bahşiş"
+        ? "Servis tamam! " + result.payment + unit + " + " + result.tip + unit + " bahşiş"
         : "Müşteri kovayı almadı. Siparişte çok fazla hata vardı.", !result.accepted);
       await sync();
     } catch (error) {
@@ -208,18 +216,46 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       onChange(updated.money);
       // Servis sıradaki müşterileri öne çekebilir, süreler sunucudan yenilenir.
       day.ends_at = updated.day.ends_at;
-      for (const t of tickets) {
-        const order = updated.day.orders.find(o => o.id === t.order.id);
-        t.order.status = order.status;
-        t.start = Date.parse(order.arrives_at);
-        t.end = Date.parse(order.expires_at);
-      }
+      mergeOrders(updated.day.orders);
     } catch (error) {
       if (error.status === 401) return onError(error);
       close();
       desk.replaceChildren(button("Stoku yeniden yükle", () => location.reload()));
       tell("Güncel stok alınamadı. Devam etmek için yeniden yükle.", true);
     }
+  }
+
+  /** Sonsuz modda her servisten sonra sıradaki müşteriler yeniden planlanır. */
+  function mergeOrders(orders) {
+    const fresh = new Map(orders.map(order => [order.id, order]));
+    for (const t of tickets.filter(item => !fresh.has(item.order.id))) {
+      t.card.remove();
+      tickets.splice(tickets.indexOf(t), 1);
+    }
+    for (const t of tickets) {
+      const order = fresh.get(t.order.id);
+      t.order.status = order.status;
+      t.start = Date.parse(order.arrives_at);
+      t.end = Date.parse(order.expires_at);
+      fresh.delete(t.order.id);
+    }
+    fresh.forEach(addTicket);
+  }
+
+  function countMissed(time) {
+    return tickets.filter(t => t.order.status === "rejected" || (t.order.status === "open" && time >= t.end)).length;
+  }
+
+  function isOver(active, time) {
+    if (endless) return missed >= catalog.endless_lives;
+    return !active.length && tickets.every(t => t.order.status !== "open" || time >= t.end);
+  }
+
+  function drawLives() {
+    const lives = Math.max(0, catalog.endless_lives - missed);
+    clock.textContent = "♥".repeat(lives) + "♡".repeat(catalog.endless_lives - lives);
+    clock.setAttribute("role", "img");
+    clock.setAttribute("aria-label", lives + " can kaldı");
   }
 
   let updateOven = () => {};
@@ -349,7 +385,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     ));
     const ingredients = Object.keys(INGREDIENTS).map(code => {
       const item = button("", () => add(code), { "data-code": code });
-      item.append(ingredientIcon(code), INGREDIENTS[code], h("b", {}, available(code)));
+      item.append(ingredientIcon(code), INGREDIENTS[code], h("b", {}, endless ? "∞" : available(code)));
       cleanups.push(enableDrag(item, ".desk .cup", () => add(code)));
       return item;
     });
@@ -402,7 +438,8 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       tabs[i].textContent = (i + 1) + ". makine · " + status;
       tabs[i].setAttribute("aria-pressed", String(station === item));
     });
-    clock.textContent = seconds(Date.parse(day.ends_at) - time) + " sn kaldı";
+    if (endless) drawLives();
+    else clock.textContent = seconds(Date.parse(day.ends_at) - time) + " sn kaldı";
     for (const t of tickets) {
       const active = t.order.status === "open" && time >= t.start && time < t.end;
       t.card.hidden = !active;
@@ -420,10 +457,12 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   function refresh() {
     if (stopped) return;
     const time = now();
+    const before = missed;
+    missed = countMissed(time);
     updateTickets(time);
     if (pending) return;
     const active = tickets.filter(t => !t.card.hidden);
-    if (!active.length && tickets.every(t => t.order.status !== "open" || time >= t.end)) {
+    if (isOver(active, time)) {
       scene.update([], null);
       if (time < resultUntil) {
         waiting.hidden = false;
@@ -435,10 +474,12 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       return;
     }
     updateSelection(active);
+    if (endless && missed > before) tell("Bir müşteri kaçtı, bir can gitti!", true);
     waiting.hidden = !!selected;
     if (!selected) {
       const next = tickets.find(t => t.order.status === "open" && t.start > time);
-      waiting.textContent = "Sıradaki müşteri " + seconds(next.start - time) + " saniye sonra geliyor…";
+      waiting.textContent = next
+        ? "Sıradaki müşteri " + seconds(next.start - time) + " saniye sonra geliyor…" : "Müşteri bekleniyor…";
     }
     updateOven(time);
   }

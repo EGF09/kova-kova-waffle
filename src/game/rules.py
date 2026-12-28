@@ -9,8 +9,11 @@ from src.game.catalog import (
     BUCKET_NAMES,
     BUCKET_PRICES,
     CAPACITY,
+    PATIENCE_FACTORS,
     SAUCES,
+    TIP_FACTORS,
     Bucket,
+    Customer,
     Ingredient,
     Upgrade,
 )
@@ -18,6 +21,7 @@ from src.game.catalog import (
 MAX_WAITING_CUSTOMERS = 3
 MAX_TIP_RATE = 0.3
 NEXT_CUSTOMER_DELAY = 2.0  # bekleyen kalmayınca sıradaki müşterinin geliş süresi, saniye
+ENDLESS_PLAN_SIZE = 6  # can sayısından fazla olmalı, yoksa oyun bitmeden müşteri tükenir
 
 
 class RuleError(Exception):
@@ -29,6 +33,7 @@ class RuleError(Exception):
 
 @dataclass(frozen=True)
 class PlannedOrder:
+    customer_type: Customer
     bucket_size: Bucket
     ingredients: list[Ingredient]
     arrives_after: float  # gün başından itibaren saniye
@@ -48,24 +53,65 @@ def arrival_gap(day_number: int) -> float:
     return 7.0 - day_number
 
 
+def _plan_recipe(customer: Customer, rng: Random) -> tuple[Bucket, list[Ingredient]]:
+    bucket = {Customer.HASTY: Bucket.SMALL, Customer.GOURMET: Bucket.LARGE}.get(customer)
+    bucket = bucket or rng.choice(list(Bucket))
+    size = rng.randint(CAPACITY[bucket] - 1, CAPACITY[bucket])
+    if customer == Customer.GOURMET:
+        fixed = [Ingredient.DARK_CHOCOLATE, Ingredient.PISTACHIO]
+    else:
+        fixed = [rng.choice(SAUCES)]
+    extras = [item for item in Ingredient if item not in SAUCES and item not in fixed]
+    return bucket, fixed + rng.sample(extras, size - len(fixed))
+
+
 def generate_orders(day_number: int, upgrades: Collection[str], rng: Random) -> list[PlannedOrder]:
     """Günler ilerledikçe müşteri sayısı artar, sabır azalır."""
     patience = 48 - 5 * day_number
     if Upgrade.PATIENT_CUSTOMERS in upgrades:
         patience *= 1.5
-    extras = [item for item in Ingredient if item not in SAUCES]
 
     gap = arrival_gap(day_number)
+    customers = [Customer.NORMAL] * (4 + day_number)
+    return _schedule(customers, patience, 2.0, (gap, gap + 6), [], rng)
+
+
+def endless_patience(served: int) -> int:
+    """Sonsuz modda her 5 servis sabrı 2 saniye kısaltır, 20 saniyenin altına inmez."""
+    return max(20, 45 - served // 5 * 2)
+
+
+def plan_endless(served: int, waiting: Sequence[float], rng: Random) -> list[PlannedOrder]:
+    """Sonsuz modun sıradaki müşterileri.
+
+    waiting, tezgâhtaki müşterilerin kaç saniye sonra ayrılacağıdır.
+    """
+    customers = [Customer.NORMAL] * ENDLESS_PLAN_SIZE
+    if served >= 5:
+        customers = rng.choices(list(Customer), weights=[60, 25, 15], k=ENDLESS_PLAN_SIZE)
+    first = rng.uniform(4, 8) if waiting else 2.0
+    return _schedule(customers, endless_patience(served), first, (5, 10), waiting, rng)
+
+
+def _schedule(
+    customers: Sequence[Customer],
+    patience: float,
+    arrival: float,
+    gap: tuple[float, float],
+    waiting: Sequence[float],
+    rng: Random,
+) -> list[PlannedOrder]:
     orders: list[PlannedOrder] = []
-    arrival = 2.0
-    for index in range(4 + day_number):
-        if index >= MAX_WAITING_CUSTOMERS:
-            arrival = max(arrival, orders[index - MAX_WAITING_CUSTOMERS].expires_after)
-        bucket = rng.choice(list(Bucket))
-        size = rng.randint(CAPACITY[bucket] - 1, CAPACITY[bucket])
-        ingredients = [rng.choice(SAUCES), *rng.sample(extras, size - 1)]
-        orders.append(PlannedOrder(bucket, ingredients, arrival, arrival + patience))
-        arrival += rng.uniform(gap, gap + 6)
+    departures = list(waiting)
+    for customer in customers:
+        if len(departures) >= MAX_WAITING_CUSTOMERS:
+            # Sabırlar farklı olduğundan geliş sırasına değil, ayrılma zamanına bakılır.
+            arrival = max(arrival, sorted(departures)[-MAX_WAITING_CUSTOMERS])
+        bucket, ingredients = _plan_recipe(customer, rng)
+        expires = arrival + patience * PATIENCE_FACTORS[customer]
+        orders.append(PlannedOrder(customer, bucket, ingredients, arrival, expires))
+        departures.append(expires)
+        arrival += rng.uniform(*gap)
     return orders
 
 
@@ -131,6 +177,7 @@ def evaluate(
     bucket: Bucket,
     given: Sequence[str],
     patience_left: float,
+    customer: Customer = Customer.NORMAL,
 ) -> ServeResult:
     """patience_left, müşterinin kalan sabrının 0 ile 1 arasındaki oranıdır."""
     missing = (Counter(wanted) - Counter(given)).total()
@@ -142,6 +189,7 @@ def evaluate(
     price = BUCKET_PRICES[wanted_bucket]
     payment = round(price * (1 - mistakes / len(wanted)))
     tip_share = max(0, 2 - mistakes) / 2
-    return ServeResult(
-        True, mistakes, payment, round(price * MAX_TIP_RATE * patience_left * tip_share)
-    )
+    if customer == Customer.GOURMET and mistakes:
+        tip_share = 0  # Gurme tek hatada bahşiş bırakmaz.
+    tip = price * MAX_TIP_RATE * TIP_FACTORS[customer] * patience_left * tip_share
+    return ServeResult(True, mistakes, payment, round(tip))

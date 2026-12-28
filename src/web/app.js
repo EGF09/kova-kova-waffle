@@ -32,6 +32,8 @@ let working = 0;
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const coins = (amount) => `${amount} ₺`;
+const points = (amount) => `${amount} puan`;
+const isEndless = (state) => state.mode === "endless";
 
 function showError(error) {
   if (error?.status === 401) {
@@ -56,7 +58,7 @@ function showTill(state, money = state?.money) {
   till.hidden = !state;
   if (!state) return;
   till.replaceChildren(
-    h("div", {}, h("dt", {}, "Kasa"), h("dd", { class: "price" }, coins(money))),
+    h("div", {}, h("dt", {}, isEndless(state) ? "Puan" : "Kasa"), h("dd", { class: "price" }, isEndless(state) ? money : coins(money))),
   );
 }
 
@@ -75,10 +77,16 @@ async function busy(button, action) {
   }
 }
 
-function route(state) {
+async function route(state) {
   const { day } = state;
   if (day && !day.is_over) showCafe(state);
   else if (day) void showDayEnd(state);
+  else await startGame(state);
+}
+
+/** Sonsuz modda alışveriş yoktur, büfe hemen açılır. */
+async function startGame(state) {
+  if (isEndless(state)) showCafe(await api("/days", {}));
   else showShop(state);
 }
 
@@ -90,7 +98,7 @@ function showSaves() {
     onNew: showLogin,
     onPlay: (slot, button) => busy(button, async () => {
       saves.select(slot);
-      route(await api("/state"));
+      await route(await api("/state"));
     }),
   }));
 }
@@ -113,9 +121,11 @@ async function leaveToSaves() {
 
 // --- Giriş ---
 
-function leaderboard(rows, mine) {
+function leaderboard(rows, mine, mode = "classic") {
   if (!rows.length) {
-    return h("p", { class: "empty" }, "Henüz 5 günü bitiren yok. İlk sıra boş duruyor.");
+    return h("p", { class: "empty" }, mode === "endless"
+      ? "Sonsuz modda henüz skor yok. İlk sıra boş duruyor."
+      : "Henüz 5 günü bitiren yok. İlk sıra boş duruyor.");
   }
   return h(
     "ol",
@@ -126,7 +136,7 @@ function leaderboard(rows, mine) {
         { class: row === mine ? "mine" : "" },
         h("span", { class: "rank" }, `${row.rank}.`),
         h("span", { class: "name" }, row.nickname),
-        h("span", {}, coins(row.total_earned)),
+        h("span", {}, (mode === "endless" ? points : coins)(row.total_earned)),
       ),
     ),
   );
@@ -144,33 +154,57 @@ async function showLogin(slot) {
     autocomplete: "nickname",
   });
   const button = h("button", { class: "primary" }, "Oyuna başla");
+  const endless = h("button", { class: "endless", value: "endless" }, "Sonsuz mod");
   const form = h(
     "form",
     {
       onsubmit: (event) => {
         event.preventDefault();
-        void busy(button, async () => {
+        const mode = event.submitter === endless ? "endless" : "classic";
+        void busy(mode === "endless" ? endless : button, async () => {
           const nickname = input.value.trim();
           if (nickname.length < 2) throw new Error("Takma adın en az 2 harf olmalı.");
           if (saves.keys()[slot]) throw new Error("Bu kayıt yeri başka bir sekmede doldu. Kayıtlardan boş bir yer seç.");
-          const created = await api("/players", { nickname }, null);
+          const created = await api("/players", { nickname, mode }, null);
           saves.add(slot, created.token);
-          showShop(created.state);
+          await startGame(created.state);
         });
       },
     },
     h("label", { for: "nickname" }, "Takma adın"),
     h("div", { class: "field-row" }, input, button),
+    h("div", { class: "endless-row" }, endless, h("span", {}, "Gün yok, malzeme sınırsız, 3 can. En yüksek puanı topla!")),
     saves.keys().some(Boolean) ? h("button", { type: "button", class: "back", onclick: showSaves }, "Kayıtlara dön") : null,
   );
-  const ranking = h("section", { class: "board" }, h("h2", {}, "Liderlik tablosu"));
+  const rows = h("div");
+  const tabs = [["classic", "5 gün"], ["endless", "Sonsuz"]].map(([mode, label]) =>
+    h("button", { type: "button", "data-mode": mode, onclick: () => showRanking(mode) }, label));
+  const ranking = h("section", { class: "board" }, h("h2", {}, "Liderlik tablosu"),
+    h("div", { class: "board-tabs" }, tabs), rows);
+  let shownMode;
+
+  async function showRanking(mode) {
+    shownMode = mode;
+    for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
+    let content;
+    try {
+      content = leaderboard(await api("/leaderboard?mode=" + mode), null, mode);
+    } catch (error) {
+      content = h("p", { class: "empty" }, error.message);
+    }
+    // Yavaş gelen eski yanıt, sonradan seçilen tabloyu ezmesin.
+    if (shownMode === mode) rows.replaceChildren(content);
+  }
+
   const preview = restaurant();
   const help = h("details", { class: "guide" }, h("summary", {}, "Nasıl oynanır?"),
     h("ol", {},
       h("li", {}, "Her gün başlamadan önce stok al. İlk alışverişte her malzemeden birer tane ekleyebilirsin."),
       h("li", {}, "Bir müşteriye dokun. Makineyi çalıştır, gösterge yeşildeyken waffle’ı al."),
       h("li", {}, "Kova boyunu seç. Sarı malzemeleri kovaya sürükle veya üzerlerine dokun."),
-      h("li", {}, "Müşteri ayrılsa bile hazırlığın kalır. Kovayı istediğin müşteriye sürükle veya seçili müşteriye servis et. Çöpe at yalnızca etkin tezgâhı temizler.")));
+      h("li", {}, "Aceleci müşteri az bekler, gurme hata kabul etmez. İkisi de iyi bahşiş bırakır."),
+      h("li", {}, "Müşteri ayrılsa bile hazırlığın kalır. Kovayı istediğin müşteriye sürükle veya seçili müşteriye servis et. Çöpe at yalnızca etkin tezgâhı temizler."),
+      h("li", {}, "Sonsuz modda alışveriş yoktur. Kaçan veya kovayı almayan her müşteri bir can götürür, müşteriler giderek sabırsızlaşır.")));
   show(
     "login",
     preview.room,
@@ -185,11 +219,7 @@ async function showLogin(slot) {
     ranking,
   );
   closeScreen = preview.close;
-  try {
-    ranking.append(leaderboard(await api("/leaderboard")));
-  } catch (error) {
-    ranking.append(h("p", { class: "empty" }, error.message));
-  }
+  await showRanking("classic");
 }
 
 // --- Alışveriş ve geliştirmeler ---
@@ -418,8 +448,29 @@ function receipt(day) {
   );
 }
 
+function endlessSummary({ day, total_earned: score }) {
+  const served = day.orders.filter((order) => order.status === "served");
+  const rejected = day.orders.filter((order) => order.status === "rejected").length;
+  const line = (label, value, className = "") => h("div", { class: className }, h("dt", {}, label), h("dd", {}, value));
+  return h(
+    "section",
+    { class: "receipt", "aria-label": "Sonsuz mod sonucu" },
+    h("h2", {}, "Sonsuz mod sonucu"),
+    h(
+      "dl",
+      {},
+      line("Memnun müşteri", served.length),
+      line("Kovayı almayan", rejected),
+      line("Kaçan müşteri", catalog.endless_lives - rejected),
+      line("Bahşiş", points(served.reduce((sum, order) => sum + order.tip, 0))),
+      line("Toplam", points(score), "total"),
+    ),
+  );
+}
+
 async function showDayEnd(state) {
   showTill(state);
+  const endless = isEndless(state);
   if (!state.game_finished) {
     const next = h(
       "button",
@@ -440,7 +491,7 @@ async function showDayEnd(state) {
     return;
   }
 
-  const board = h("section", { class: "board" }, h("h2", {}, "En çok kazananlar"));
+  const board = h("section", { class: "board" }, h("h2", {}, endless ? "Sonsuz mod sıralaması" : "En çok kazananlar"));
   const again = h(
     "button",
     {
@@ -450,17 +501,18 @@ async function showDayEnd(state) {
     },
     "Yeni oyuna başla",
   );
-  const place = h("p", {}, "Beş günün tamamlandı.");
+  const finished = endless ? "Canların bitti." : "Beş günün tamamlandı.";
+  const place = h("p", {}, finished);
   show(
     "day-end",
-    receipt(state.day),
-    h("section", { class: "after" }, h("h1", {}, `Toplam ${coins(state.total_earned)} kazandın.`), place, again, board),
+    endless ? endlessSummary(state) : receipt(state.day),
+    h("section", { class: "after" }, h("h1", {}, `Toplam ${(endless ? points : coins)(state.total_earned)} kazandın.`), place, again, board),
   );
   try {
-    const rows = await api("/leaderboard");
+    const rows = await api("/leaderboard?mode=" + state.mode);
     const mine = rows.find((row) => row.nickname === state.nickname && row.total_earned === state.total_earned);
-    place.textContent = mine ? `Beş günün sonunda ${mine.rank}. sıradasın.` : "Beş günün tamamlandı. Bu kez ilk 20'ye giremedin.";
-    board.append(leaderboard(rows, mine));
+    place.textContent = mine ? `${finished} ${mine.rank}. sıradasın.` : `${finished} Bu kez ilk 20'ye giremedin.`;
+    board.append(leaderboard(rows, mine, state.mode));
   } catch (error) {
     board.append(h("p", { class: "empty" }, error.message));
   }
@@ -502,7 +554,7 @@ async function open() {
   toSaves.disabled = false;
   const state = await lastGame();
   // Açık günde süre sunucuda işler, oyuncu açılışta bekletilmez.
-  if (state?.day && !state.day.is_over) route(state);
+  if (state?.day && !state.day.is_over) await route(state);
   else title.ready("Oyna", leaveToSaves);
 }
 

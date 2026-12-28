@@ -283,3 +283,95 @@ def test_catalog_lists_prices(client):
 
     assert catalog["capacity"] == {"small": 3, "medium": 5, "large": 7}
     assert len(catalog["ingredient_prices"]) == 10
+
+
+def open_orders(game):
+    return [order for order in game.state()["day"]["orders"] if order["status"] == "open"]
+
+
+def test_endless_needs_no_stock_or_shop(endless):
+    state = endless.state()
+    assert (state["mode"], state["money"], state["stock"]) == ("endless", 0, {})
+    assert state["upgrades"] == ["second_machine"]
+    purchase = {"ingredient": "kiwi", "quantity": 1}
+    assert_error(endless.post("/stock/purchases", purchase), 409, "NO_SHOP")
+    assert_error(endless.post("/upgrades", {"upgrade": "fast_machine"}), 409, "NO_SHOP")
+
+    order = endless.start_day()[0]
+    endless.wait_for(order)
+    result = endless.serve(order).json()
+
+    assert result["accepted"]
+    assert endless.state()["total_earned"] == result["payment"] + result["tip"] > 0
+
+
+def test_endless_continues_while_customers_are_served(endless):
+    endless.start_day()
+    for _ in range(40):
+        order = open_orders(endless)[0]
+        endless.wait_for(order)
+        assert endless.serve(order).json()["accepted"]
+        orders = open_orders(endless)
+        assert len(orders) >= 6
+        assert not endless.state()["day"]["is_over"]
+        for arriving in orders:
+            present = [o for o in orders if o["arrives_at"] <= arriving["arrives_at"]]
+            present = [o for o in present if o["expires_at"] > arriving["arrives_at"]]
+            assert len(present) <= 3
+    assert_error(endless.post("/days"), 409, "DAY_IN_PROGRESS")
+
+
+def test_endless_next_customer_comes_soon_after_serving(endless):
+    order = endless.start_day()[0]
+    endless.wait_for(order)
+    endless.serve(order)
+
+    following = open_orders(endless)[0]
+    wait = datetime.fromisoformat(following["arrives_at"]) - endless.clock.now
+    assert wait.total_seconds() <= 8
+
+
+def test_endless_ends_after_three_missed_customers(endless, client):
+    orders = endless.start_day()
+    expiries = sorted(datetime.fromisoformat(order["expires_at"]) for order in orders)
+
+    endless.clock.now = expiries[1]
+    assert endless.state()["day"]["is_over"] is False
+    endless.clock.now = expiries[2]
+    state = endless.state()
+    assert state["day"]["is_over"] and state["game_finished"]
+
+    waiting = next(
+        order
+        for order in orders
+        if datetime.fromisoformat(order["arrives_at"])
+        <= expiries[2]
+        < datetime.fromisoformat(order["expires_at"])
+    )
+    assert_error(endless.serve(waiting), 409, "GAME_FINISHED")
+    assert_error(endless.post("/days"), 409, "GAME_FINISHED")
+
+
+def test_rejected_bucket_costs_a_life(endless):
+    endless.start_day()
+    for lives_left in (2, 1, 0):
+        order = open_orders(endless)[0]
+        endless.wait_for(order)
+        assert endless.serve(order, ingredients=[]).json()["accepted"] is False
+        assert endless.state()["day"]["is_over"] is (lives_left == 0)
+
+
+def test_leaderboards_are_separate(client, clock):
+    runner = Game(client, clock, "Sonsuzcu", mode="endless")
+    order = runner.start_day()[0]
+    runner.wait_for(order)
+    runner.serve(order)
+
+    def names(mode):
+        return [row["nickname"] for row in client.get(f"/api/leaderboard?mode={mode}").json()]
+
+    assert "Sonsuzcu" not in names("endless")
+    clock.advance(600)
+    assert "Sonsuzcu" in names("endless")
+    assert "Sonsuzcu" not in names("classic")
+    assert_error(client.get("/api/leaderboard?mode=yok"), 422, "INVALID_REQUEST")

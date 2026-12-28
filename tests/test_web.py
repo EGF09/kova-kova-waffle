@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from src.game.catalog import Bucket, Ingredient, Upgrade
+from src.game.catalog import Bucket, Customer, Ingredient, Upgrade
 
 WEB = Path(__file__).parent.parent / "src" / "web"
 
@@ -26,6 +26,7 @@ def test_page_files_are_served(client):
     ("file", "table", "codes"),
     [
         ("common.js", "BUCKETS", Bucket),
+        ("common.js", "CUSTOMERS", Customer),
         ("common.js", "INGREDIENTS", Ingredient),
         ("common.js", "DRAWINGS", Ingredient),
         ("app.js", "UPGRADES", Upgrade),

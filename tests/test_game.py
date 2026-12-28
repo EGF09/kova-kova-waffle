@@ -3,7 +3,7 @@ from random import Random
 import pytest
 
 from src.game import rules
-from src.game.catalog import CAPACITY, SAUCES, Bucket, Upgrade
+from src.game.catalog import CAPACITY, ENDLESS_LIVES, SAUCES, Bucket, Customer, Upgrade
 
 LAYERS = ("milk_chocolate", "banana", "hazelnut")
 
@@ -86,12 +86,52 @@ def test_tip_decreases_with_time():
 def test_generated_orders(day):
     orders = rules.generate_orders(day, [], Random(42))
     assert len(orders) == 4 + day
-    for index, order in enumerate(orders):
+    for order in orders:
         assert len(order.ingredients) <= CAPACITY[order.bucket_size]
         assert len(set(order.ingredients).intersection(SAUCES)) == 1
+        assert order.customer_type == Customer.NORMAL
         assert order.expires_after - order.arrives_after == pytest.approx(48 - 5 * day)
-        if index >= 3:
-            assert order.arrives_after >= orders[index - 3].expires_after
+
+
+@pytest.mark.parametrize("day", range(1, 6))
+@pytest.mark.parametrize("upgrades", [[], [Upgrade.PATIENT_CUSTOMERS]])
+def test_at_most_three_customers_wait(day, upgrades):
+    """Acelecinin erken ayrılması dördüncü müşteriye yer açmamalı."""
+    for seed in range(200):
+        orders = rules.generate_orders(day, upgrades, Random(seed))
+        for order in orders:
+            waiting = [
+                other
+                for other in orders
+                if other.arrives_after <= order.arrives_after < other.expires_after
+            ]
+            assert len(waiting) <= 3
+
+
+def test_special_recipes():
+    orders = [order for seed in range(20) for order in rules.plan_endless(5, [], Random(seed))]
+    for order in orders:
+        assert len(set(order.ingredients)) == len(order.ingredients) <= CAPACITY[order.bucket_size]
+        if order.customer_type == Customer.HASTY:
+            assert order.bucket_size == Bucket.SMALL
+        if order.customer_type == Customer.GOURMET:
+            assert order.bucket_size == Bucket.LARGE
+            assert {"dark_chocolate", "pistachio"} <= set(order.ingredients)
+
+
+@pytest.mark.parametrize(
+    "customer,given,payment,tip",
+    [
+        (Customer.NORMAL, LAYERS, 30, 9),
+        (Customer.HASTY, LAYERS, 30, 18),
+        (Customer.HASTY, LAYERS[:2], 20, 9),
+        (Customer.GOURMET, LAYERS, 30, 18),
+        (Customer.GOURMET, LAYERS[:2], 20, 0),
+    ],
+)
+def test_tip_depends_on_customer(customer, given, payment, tip):
+    result = rules.evaluate(Bucket.SMALL, LAYERS, Bucket.SMALL, given, 1, customer)
+    assert (result.accepted, result.payment, result.tip) == (True, payment, tip)
 
 
 def test_patient_customers():
@@ -127,3 +167,32 @@ def test_customers_come_faster_on_later_days():
     gaps = [rules.arrival_gap(day) for day in range(1, 6)]
     assert gaps == sorted(gaps, reverse=True)
     assert gaps[-1] > 0
+
+
+@pytest.mark.parametrize(
+    "served,patience", [(0, 45), (4, 45), (5, 43), (60, 21), (65, 20), (500, 20)]
+)
+def test_endless_patience_shrinks_to_a_limit(served, patience):
+    assert rules.endless_patience(served) == patience
+
+
+def test_endless_starts_with_normal_customers():
+    orders = rules.plan_endless(4, [], Random(3))
+    assert {order.customer_type for order in orders} == {Customer.NORMAL}
+    later = [rules.plan_endless(5, [], Random(seed)) for seed in range(20)]
+    assert {order.customer_type for plan in later for order in plan} == set(Customer)
+
+
+def test_endless_plan_outlasts_lives():
+    assert len(rules.plan_endless(0, [], Random(1))) > ENDLESS_LIVES
+
+
+@pytest.mark.parametrize("waiting", [[], [30.0], [12.0, 44.0], [5.0, 20.0, 40.0]])
+def test_endless_plan_respects_waiting_customers(waiting):
+    for seed in range(200):
+        orders = rules.plan_endless(30, waiting, Random(seed))
+        for order in orders:
+            at = order.arrives_after
+            count = sum(leaves > at for leaves in waiting)
+            count += sum(o.arrives_after <= at < o.expires_after for o in orders)
+            assert count <= 3
