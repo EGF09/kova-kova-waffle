@@ -16,13 +16,15 @@ Oyun beş gün sürer. Kazandığınız parayla malzeme ve geliştirme alır, so
 
 ## Nasıl oynanır?
 
-1. Açılışta “Oyna”ya bas, takma adınla büfeyi aç. Yarım kalan oyunun varsa düğme “Devam et” olur. Alışverişte “Hepsinden birer tane ekle” ile başlangıç sepetini hazırlayıp günü aç. Sepetteki adetleri her grup için “Sıfırla”, hepsi için “Hepsini sıfırla” ile temizleyebilirsin.
+1. Açılışta “Oyna”ya bas, takma adınla büfeyi aç. Kayıtlı oyunun varsa önce kayıtlar açılır. Alışverişte “Hepsinden birer tane ekle” ile başlangıç sepetini hazırlayıp günü aç. Sepetteki adetleri her grup için “Sıfırla”, hepsi için “Hepsini sıfırla” ile temizleyebilirsin.
 2. Gün açılır açılmaz makineye veya pişirme düğmesine basabilirsin. Gösterge yeşil alandayken waffle’ı al. İkinci makineyi satın aldıysan numaralı düğmelerle iki ayrı tezgâh arasında geçiş yapabilirsin.
 3. Balondaki kova boyunu seç. Sarı işaretli malzemeleri kovaya sürükle veya üzerlerine dokun. Hatalı katları sondan çıkarabilirsin.
 4. Müşteri ayrılırsa kova ve waffle tezgâhta kalır. Pişirme sürer, waffle yanabilir. Kovayı istediğin müşteriye veya kartına sürükle. “Servis et” seçili müşteriye gönderir. Sipariş uyumu yeni müşteriye göre hesaplanır. Eksik veya yanlış her malzeme ücreti ve bahşişi düşürür. Hızlı servis yaparsan sıradaki müşteri de erken gelir.
 5. “Çöpe at” düğmesine basarak veya kovayı üzerine bırakarak etkin tezgâhı sıfırla. Servis edilmemiş malzemeler yeniden kullanılabilir. Gün bitince hazırlıklar temizlenir. Beşinci günün ardından sıralama açılır.
 
-Waffle hazır olunca çan çalar, müşterinin sabrı azalınca tik tak sesi gelir. “Ses” menüsünde efektleri ve kafe müziğini açıp kapatabilir, müziğin sesini ayarlayabilirsin. Kafe müziği yerine cihazından bir parça da seçebilirsin. Dosya sunucuya gönderilmez, sayfayı yenilediğinde kafe müziği döner.
+Waffle hazır olunca çan çalar, müşterinin sabrı azalınca tik tak sesi gelir. “Ayarlar” menüsünde efektleri ve kafe müziğini açıp kapatabilir, müziğin sesini ayarlayabilirsin. Kafe müziği yerine cihazından bir parça da seçebilirsin. Dosya sunucuya gönderilmez, sayfayı yenilediğinde kafe müziği döner.
+
+Aynı anda üç oyun saklayabilirsin. Oyun kendiliğinden kaydedilir. “Ayarlar” içindeki “Kayıtlar ve yeni oyun” ile başka oyuna geçer, yeni oyun açar veya kayıt silersin. Gün açıkken çıkarsan süre işlemeye devam eder. Kayıtlar yalnızca o tarayıcıda görünür.
 
 ## Canlı Erişim
 - **Canlı Uygulama:** https://kova-kova-waffle.onrender.com

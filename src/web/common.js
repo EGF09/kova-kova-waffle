@@ -1,6 +1,7 @@
 // Bütün ekranların ortak parçaları: API istekleri, sunucu saati, adlar ve çizimler.
 
-const TOKEN_KEY = "waffle-token";
+const SAVES_KEY = "waffle-saves";
+const OLD_KEY = "waffle-token"; // Tek kayıtlı sürümden kalan oyun 1. yere geçer.
 let clockOffset = 0;
 
 export class ApiError extends Error {
@@ -11,19 +12,47 @@ export class ApiError extends Error {
   }
 }
 
-export const token = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (value) => localStorage.setItem(TOKEN_KEY, value),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+function readSaves() {
+  try {
+    const { last, keys } = JSON.parse(localStorage.getItem(SAVES_KEY));
+    return { last: keys[last] ? last : 0, keys: [0, 1, 2].map((slot) => keys[slot] ?? null) };
+  } catch {
+    return { last: 0, keys: [localStorage.getItem(OLD_KEY), null, null] };
+  }
+}
+
+function changeSaves(change) {
+  const data = readSaves();
+  change(data);
+  localStorage.setItem(SAVES_KEY, JSON.stringify(data));
+  localStorage.removeItem(OLD_KEY);
+}
+
+// Her sekme kendi oyununu hatırlar, başka sekmede kayıt değişse de bu oyun karışmaz.
+let current = readSaves().last;
+
+/** Üç kayıt yeri. Oyunlar sunucuda durur, burada yalnızca anahtarları saklanır. */
+export const saves = {
+  keys: () => readSaves().keys,
+  key: () => readSaves().keys[current],
+  select(slot) {
+    current = slot;
+    changeSaves((data) => { data.last = slot; });
+  },
+  add(slot, key) {
+    changeSaves((data) => { data.keys[slot] = key; });
+    saves.select(slot);
+  },
+  remove: (slot) => changeSaves((data) => { data.keys[slot] = null; }),
 };
 
 /** Sunucunun şu anki saati (ms). Oyuncunun saati yanlış olabilir, süreler bununla hesaplanır. */
 export const now = () => Date.now() + clockOffset;
 
 /** Başarısız istekte sunucunun Türkçe mesajını taşıyan ApiError fırlatır. */
-export async function api(path, body) {
+export async function api(path, body, key = saves.key()) {
   const headers = {};
-  if (token.get()) headers.Authorization = `Bearer ${token.get()}`;
+  if (key) headers.Authorization = `Bearer ${key}`;
   if (body) headers["Content-Type"] = "application/json";
   const sentAt = Date.now();
   let response;

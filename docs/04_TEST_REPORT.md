@@ -20,6 +20,7 @@
 - **Hazırlık:** Çiğ ve yanık waffle, biten stok, dolu kova, son katı çıkarma, çöp kutusu. Müşteri ayrılınca hazırlığın korunması.
 - **Kontroller:** Sürükleyerek malzeme ekleme ve servis, 390 piksel genişlikte dokunarak oynama, yatay taşma olmaması, sepet sıfırlama düğmeleri.
 - **Geliştirmeler:** Uzayan sabır, iki makinenin aynı anda çalışması, hızlı pişirme. Bu testte oyuncunun parası 700 ₺ olarak ayarlanır.
+- **Kayıtlar:** Üç oyunun birbirine karışmaması, silmeden önce onay, açık günden çıkış uyarısı, eski sürümdeki oyunun korunması, sunucuda bulunamayan kayıt.
 - **Açılış ve sesler:** Yarım oyunun sürmesi, açık günde doğrudan tezgâha dönüş, sunucu uyanırken bekleme. Çan ve tik tak seslerinin birer kez çalması, ses ayarlarının hatırlanması.
 
 ## Çalıştırma Komutları
@@ -44,8 +45,8 @@ Son çalıştırma: 28 Aralık 2026
 | `tests/test_game.py` | 34 | 34 | 34 |
 | `tests/test_health.py` | 3 | 3 | 3 |
 | `tests/test_web.py` | 5 | 5 | 5 |
-| `tests/test_cafe.py` | 15 | 15 | Atlanır |
-| **Toplam** | **96** | **96** | **81** |
+| `tests/test_cafe.py` | 19 | 19 | Atlanır |
+| **Toplam** | **100** | **100** | **81** |
 
 Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı testleri orada atlanır ve yalnızca yerelde çalışır. Sayılar [28 Aralık tarihli `main` koşusuyla](https://github.com/EGF09/kova-kova-waffle/actions/runs/52344126720) karşılaştırıldı. Güncel koşular [Actions sayfasındadır](https://github.com/EGF09/kova-kova-waffle/actions).
 
@@ -70,6 +71,7 @@ Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı test
 - Son sürüm gerçek bir telefonda denenmedi. Telefon denemeleri Chrome'un 390 piksel genişliğindeki görünümüyle yapıldı. Safari ve Firefox denenmedi.
 - Seslerin çaldığı otomatik sınanır, kulağa nasıl geldiği dinlenerek seçildi. Oyuncunun kendi müzik dosyası testlere dahil değildir.
 - Denemeleri yapan betik insandan hızlıdır. Zorluk gerçek oyuncularla ayrıca denenmelidir.
+- Kayıtlar tarayıcıya bağlıdır. Tarayıcı verisi silinirse oyunlara dönülemez.
 - Pişme süresini tarayıcı bildirir. Sunucu yalnızca geçen süreden uzun olmadığını denetler ([ADR-01](02_ARCHITECTURE.md)).
 - Ücretsiz sunucu 15 dakika kullanılmazsa uyur, ilk açılış yaklaşık 1 dakika sürebilir. Ücretsiz veritabanının süresi 26 Ocak 2027'de dolar.
 - Entegrasyon testleri çalışan bir PostgreSQL ister, veritabanı yoksa başarısız olur.

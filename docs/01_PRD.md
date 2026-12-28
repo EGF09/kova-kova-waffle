@@ -21,7 +21,7 @@ Kurulum yapmadan tarayıcıda oynamak isteyen, kısa turları ve zaman yönetimi
 
 İlk sürüm, tarayıcıda tıklayarak oynanan tek kişilik bir 2D kafe oyunudur.
 
-1. **Giriş ve hazırlık.** Oyun bir açılış ekranıyla başlar. Oyuncu takma adla yeni bir oyun başlatır. Her gün başlamadan önce bütçesiyle malzeme ve geliştirme alabilir. Sunucu hazır olana kadar açılıştaki düğme “Kafe açılıyor…” yazar ve oyun süresi işlemez.
+1. **Giriş ve hazırlık.** Oyun bir açılış ekranıyla başlar. Oyuncu takma adla yeni bir oyun başlatır. Aynı tarayıcıda en fazla üç oyun saklanır, oyuncu istediğine devam eder veya onay vererek siler. Her gün başlamadan önce bütçesiyle malzeme ve geliştirme alabilir. Sunucu hazır olana kadar açılıştaki düğme “Kafe açılıyor…” yazar ve oyun süresi işlemez.
 2. **Siparişler.** Aynı anda en fazla üç müşteri bekler. Her kartta istenen kova boyu, malzemeler ve sabır çubuğu görünür. Sabrı tükenen müşteriye servis yapılamaz.
 3. **Pişirme ve doldurma.** Gösterge çiğ, tam pişmiş ve yanık durumlarını gösterir. Oyuncu küçük, orta veya büyük kovaya sırasıyla en fazla 3, 5 veya 7 malzeme ekleyebilir.
 4. **Servis.** Çiğ veya yanık waffle, kapasite aşımı ve yetersiz stok durumunda oyun nedeni gösterir. Sipariş, süre kaldığı sürece düzeltilebilir. Eksik veya yanlış malzeme ücreti ve bahşişi düşürür. Siparişten çok farklı bir kovayı müşteri reddeder. Bu durumda malzemeler harcanır, oyuncu para kazanmaz ve sipariş kapanır.

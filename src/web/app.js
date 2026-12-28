@@ -2,9 +2,10 @@
 
 import { openCafe } from "./cafe.js";
 import { restaurant } from "./restaurant.js";
-import { sound, soundSettings } from "./sounds.js";
+import { sound, settingsMenu } from "./sounds.js";
+import { ask, savesScreen } from "./saves.js";
 import { titleScreen } from "./title.js";
-import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, token } from "./common.js";
+import { api, BUCKETS, h, ingredientIcon, INGREDIENTS, saves } from "./common.js";
 
 const GROUPS = [
   ["Soslar", ["milk_chocolate", "white_chocolate", "dark_chocolate"]],
@@ -21,23 +22,27 @@ const MAX_PURCHASE = 99;
 const screen = document.querySelector("#screen");
 const notice = document.querySelector("#notice");
 const till = document.querySelector("#till");
-document.querySelector(".awning").append(soundSettings());
+const toSaves = h("button", { type: "button", class: "to-saves", disabled: true, onclick: leaveToSaves }, "Kayıtlar ve yeni oyun");
+const settings = settingsMenu(toSaves);
+document.querySelector(".awning").append(settings);
 let catalog;
 let closeScreen = () => {};
+let visit = 0; // Ekran değişince artar, geç kalan işler eski ekranı geri getiremez.
+let working = 0;
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const coins = (amount) => `${amount} ₺`;
 
 function showError(error) {
   if (error?.status === 401) {
-    token.clear();
-    void showLogin();
+    showSaves();
   }
-  notice.textContent = error?.status === 401 ? "Eski oyunun bulunamadı. Yeni bir oyuna başlayabilirsin." : (error?.message ?? "");
+  notice.textContent = error?.status === 401 ? "Bu oyun sunucuda bulunamadı. Kaydı silip yeni bir oyuna başlayabilirsin." : (error?.message ?? "");
   notice.hidden = !error;
 }
 
 function show(name, ...content) {
+  visit += 1;
   closeScreen();
   closeScreen = () => {};
   showError(null);
@@ -58,12 +63,14 @@ function showTill(state, money = state?.money) {
 /** İstek sürerken düğmeyi kapatır, hatayı ekranda gösterir. */
 async function busy(button, action) {
   button.disabled = true;
+  working += 1;
   showError(null);
   try {
     await action();
   } catch (error) {
     showError(error);
   } finally {
+    working -= 1;
     button.disabled = false;
   }
 }
@@ -73,6 +80,35 @@ function route(state) {
   if (day && !day.is_over) showCafe(state);
   else if (day) void showDayEnd(state);
   else showShop(state);
+}
+
+// --- Kayıtlar ---
+
+function showSaves() {
+  showTill(null);
+  show("saves", savesScreen({
+    onNew: showLogin,
+    onPlay: (slot, button) => busy(button, async () => {
+      saves.select(slot);
+      route(await api("/state"));
+    }),
+  }));
+}
+
+/** Boş yer varsa yeni oyunu açar, yoksa kayıtları gösterir. */
+function newGame() {
+  const slot = saves.keys().indexOf(null);
+  if (slot < 0) showSaves();
+  else void showLogin(slot);
+}
+
+async function leaveToSaves() {
+  settings.open = false;
+  if (working) return; // Süren alışveriş isteği başka kayda gitmesin.
+  if (screen.className === "cafe" && !(await ask("Gün açık, yine de çıkılsın mı?",
+    "Sen yokken süre işlemeye devam eder ve bekleyen müşteriler ayrılır.", "Kayıtlara git"))) return;
+  if (saves.keys().some(Boolean)) showSaves();
+  else newGame();
 }
 
 // --- Giriş ---
@@ -96,7 +132,7 @@ function leaderboard(rows, mine) {
   );
 }
 
-async function showLogin() {
+async function showLogin(slot) {
   showTill(null);
   const input = h("input", {
     placeholder: "Örn. Tuba",
@@ -116,14 +152,16 @@ async function showLogin() {
         void busy(button, async () => {
           const nickname = input.value.trim();
           if (nickname.length < 2) throw new Error("Takma adın en az 2 harf olmalı.");
-          const created = await api("/players", { nickname });
-          token.set(created.token);
+          if (saves.keys()[slot]) throw new Error("Bu kayıt yeri başka bir sekmede doldu. Kayıtlardan boş bir yer seç.");
+          const created = await api("/players", { nickname }, null);
+          saves.add(slot, created.token);
           showShop(created.state);
         });
       },
     },
     h("label", { for: "nickname" }, "Takma adın"),
     h("div", { class: "field-row" }, input, button),
+    saves.keys().some(Boolean) ? h("button", { type: "button", class: "back", onclick: showSaves }, "Kayıtlara dön") : null,
   );
   const ranking = h("section", { class: "board" }, h("h2", {}, "Liderlik tablosu"));
   const preview = restaurant();
@@ -322,15 +360,19 @@ function showCafe(state) {
 }
 
 async function finishDay() {
+  const started = visit;
   try {
     let state = await api("/state");
     while (!state.day.is_over) {
       await wait(500);
+      if (started !== visit) return;
       state = await api("/state");
     }
+    if (started !== visit) return;
     sound("end");
     await showDayEnd(state);
   } catch (error) {
+    if (started !== visit) return;
     showError(error);
     if (error.status !== 401) {
       const retry = h("button", { type: "button", class: "primary", onclick: () => busy(retry, finishDay) }, "Tekrar dene");
@@ -404,10 +446,7 @@ async function showDayEnd(state) {
     {
       type: "button",
       class: "primary",
-      onclick: () => {
-        token.clear();
-        void showLogin();
-      },
+      onclick: newGame,
     },
     "Yeni oyuna başla",
   );
@@ -442,6 +481,17 @@ async function waitForServer(onSlow) {
   }
 }
 
+/** Son oynanan oyun. Kayıt sunucuda yoksa null döner, kayıt ekranı durumu gösterir. */
+async function lastGame() {
+  if (!saves.key()) return null;
+  try {
+    return await api("/state");
+  } catch (error) {
+    if (error.status === 401) return null;
+    throw error;
+  }
+}
+
 async function open() {
   const title = titleScreen(async () => leaderboard(await api("/leaderboard")));
   show("title", ...title.content);
@@ -449,14 +499,11 @@ async function open() {
   await waitForServer(title.say);
   catalog = await api("/catalog");
   title.say("");
-  const state = token.get() ? await api("/state") : null;
+  toSaves.disabled = false;
+  const state = await lastGame();
   // Açık günde süre sunucuda işler, oyuncu açılışta bekletilmez.
   if (state?.day && !state.day.is_over) route(state);
-  else if (state && !state.game_finished) title.ready("Devam et", () => route(state));
-  else title.ready("Oyna", () => {
-    token.clear();
-    void showLogin();
-  });
+  else title.ready("Oyna", leaveToSaves);
 }
 
 try {
