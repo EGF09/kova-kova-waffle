@@ -143,6 +143,20 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   }
 
   let updateOven = () => {};
+  function bakeStage(ms) {
+    if (ms > limit) return "burnt";
+    return ms >= ready ? "done" : "raw";
+  }
+
+  function ovenDisplay(t, time) {
+    if (t.baked !== null) return { ms: t.baked, stage: "done", text: "Servise hazır", action: "Pişti ✓" };
+    if (t.baking === null) return { ms: 0, stage: "empty", text: "Makine hazır", action: "Pişirmeye başla" };
+    const ms = Math.max(0, time - t.baking);
+    const stage = bakeStage(ms);
+    const status = { burnt: "Yanık", done: "Tam pişmiş", raw: "Çiğ" }[stage];
+    const action = stage === "burnt" ? "Yanığı çıkar" : "Waffle’ı al";
+    return { ms, stage, text: status + " · " + (ms / 1000).toFixed(1) + " sn", action };
+  }
   function draw() {
     desk.replaceChildren();
     desk.inert = pending;
@@ -158,18 +172,13 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     dial.style.setProperty("--ready", 100 * ready / (limit + 1500) + "%");
     dial.style.setProperty("--burnt", 100 * limit / (limit + 1500) + "%");
     updateOven = time => {
-      const running = t.baking !== null;
-      const ms = t.baked ?? (running ? Math.max(0, time - t.baking) : 0);
-      const burnt = ms > limit;
-      const status = burnt ? "Yanık" : ms >= ready ? "Tam pişmiş" : "Çiğ";
-      level.textContent = running ? status + " · " + (ms / 1000).toFixed(1) + " sn" :
-        t.baked !== null ? "Servise hazır" : "Makine hazır";
+      const { ms, stage, text, action } = ovenDisplay(t, time);
+      level.textContent = text;
       label.textContent = (ready / 1000) + "–" + (limit / 1000) + " sn · " + baking().length + "/" + machines + " makine dolu";
-      iron.dataset.stage = burnt ? "burnt" : ms >= ready ? "done" : running ? "raw" : "empty";
+      iron.dataset.stage = stage;
       dial.style.setProperty("--pos", Math.min(100, 100 * ms / (limit + 1500)) + "%");
       bake.disabled = pending || t.baked !== null;
-      bake.textContent = running ? (burnt ? "Yanığı çıkar" : "Waffle’ı al") :
-        t.baked !== null ? "Pişti ✓" : "Pişirmeye başla";
+      bake.textContent = action;
     };
 
     const sizes = Object.keys(BUCKETS).map(code => button(
@@ -202,9 +211,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     updateOven(now());
   }
 
-  function refresh() {
-    if (stopped) return;
-    const time = now();
+  function updateTickets(time) {
     let released = false;
     clock.textContent = seconds(Date.parse(day.ends_at) - time) + " sn kaldı";
     for (const t of tickets) {
@@ -219,9 +226,17 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       }
       t.time.textContent = seconds(t.end - time) + " sn";
       t.patience.value = (t.end - time) / (t.end - t.start);
-      t.phase.textContent = t.baking === null ? (t.baked !== null ? "Hazır" : "Bekliyor") :
-        time - t.baking > limit ? "Yanık!" : time - t.baking >= ready ? "Makineden al!" : "Pişiyor…";
+      const stage = ovenDisplay(t, time).stage;
+      t.phase.textContent = t.baked !== null ? "Hazır" :
+        { empty: "Bekliyor", burnt: "Yanık!", done: "Makineden al!", raw: "Pişiyor…" }[stage];
     }
+    return released;
+  }
+
+  function refresh() {
+    if (stopped) return;
+    const time = now();
+    const released = updateTickets(time);
     if (pending) return;
     const active = tickets.filter(t => !t.card.hidden);
     if (!active.length && tickets.every(t => t.order.status !== "open" || time >= t.end)) {
@@ -230,7 +245,17 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       onDayOver();
       return;
     }
-    if (selected === null || !active.includes(selected)) {
+    updateSelection(active, released);
+    waiting.hidden = !!selected;
+    if (!selected) {
+      const next = tickets.find(t => t.order.status === "open" && t.start > time);
+      waiting.textContent = "Sıradaki müşteri " + seconds(next.start - time) + " saniye sonra geliyor…";
+    }
+    updateOven(time);
+  }
+
+  function updateSelection(active, released) {
+    if (!active.includes(selected)) {
       if (selected?.order.status === "open") tell("Müşterinin sabrı bitti.", true);
       selected = active[0] ?? null;
       if (!selected) scene.move("till");
@@ -238,12 +263,6 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
     } else if (released) draw();
     for (const t of active) t.card.setAttribute("aria-pressed", String(selected === t));
     scene.update(active, selected);
-    waiting.hidden = !!selected;
-    if (!selected) {
-      const next = tickets.find(t => t.order.status === "open" && t.start > time);
-      waiting.textContent = "Sıradaki müşteri " + seconds(next.start - time) + " saniye sonra geliyor…";
-    }
-    updateOven(time);
   }
   function close() {
     stopped = true;

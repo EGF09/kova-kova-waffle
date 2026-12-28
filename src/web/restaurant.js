@@ -89,7 +89,7 @@ export function restaurant() {
 
   function approach(ticket) {
     const guest = guests.get(ticket);
-    if (guest) move("guest", parseFloat(guest.style.getPropertyValue("--spot")));
+    if (guest) move("guest", Number.parseFloat(guest.style.getPropertyValue("--spot")));
   }
   return { room, move, approach, update, close: () => clearTimeout(stopWalking) };
 }

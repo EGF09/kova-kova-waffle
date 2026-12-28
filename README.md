@@ -9,7 +9,7 @@ Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsam�
 
 1. Takma adınla büfeyi aç. Alışverişte “Hepsinden birer tane ekle” ile başlangıç sepetini hazırlayıp günü aç.
 2. Restoranda müşteriye veya numaralı sipariş kartına tıkla. Küçük aşçı seçtiğin işe göre tezgâhta hareket eder. Pişirmeyi başlat ve gösterge yeşil alandayken “Waffle’ı al” düğmesine bas.
-3. İstenen kova boyunu seç. Sarı işaretli malzemeleri ekle. Hatalı katları sondan çıkarabilirsin.
+3. İstenen kova boyunu seç. Sarı işaretli malzemeleri ekle. Hatalı katları sondan çıkarabilirsin. Müşteri kartındaki “Makineden al!” uyarısını takip et.
 4. Sabır çubuğu bitmeden servis et. Gün sonu fişinde kazancını gör ve ertesi gün için stok veya geliştirme al. Beşinci günün ardından sıralama açılır.
 
 ## Canlı Erişim

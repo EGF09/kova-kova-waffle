@@ -27,7 +27,7 @@ const coins = (amount) => `${amount} ₺`;
 function showError(error) {
   if (error?.status === 401) {
     token.clear();
-    showLogin();
+    void showLogin();
   }
   notice.textContent = error?.status === 401 ? "Eski oyunun bulunamadı. Yeni bir oyuna başlayabilirsin." : (error?.message ?? "");
   notice.hidden = !error;
@@ -67,7 +67,7 @@ async function busy(button, action) {
 function route(state) {
   const { day } = state;
   if (day && !day.is_over) showCafe(state);
-  else if (day) showDayEnd(state);
+  else if (day) void showDayEnd(state);
   else showShop(state);
 }
 
@@ -109,7 +109,7 @@ async function showLogin() {
     {
       onsubmit: (event) => {
         event.preventDefault();
-        busy(button, async () => {
+        void busy(button, async () => {
           const nickname = input.value.trim();
           if (nickname.length < 2) throw new Error("Takma adın en az 2 harf olmalı.");
           const created = await api("/players", { nickname });
@@ -297,7 +297,7 @@ async function finishDay() {
       await wait(500);
       state = await api("/state");
     }
-    showDayEnd(state);
+    await showDayEnd(state);
   } catch (error) {
     showError(error);
     if (error.status !== 401) {
@@ -374,7 +374,7 @@ async function showDayEnd(state) {
       class: "primary",
       onclick: () => {
         token.clear();
-        showLogin();
+        void showLogin();
       },
     },
     "Yeni oyuna başla",
@@ -414,12 +414,14 @@ async function open() {
   await waitForServer();
   catalog = await api("/catalog");
   if (token.get()) route(await api("/state"));
-  else showLogin();
+  else await showLogin();
 }
 
-open().catch((error) => {
+try {
+  await open();
+} catch (error) {
   showError(error);
   if (error.status !== 401) {
     screen.replaceChildren(h("button", { type: "button", class: "primary", onclick: () => location.reload() }, "Tekrar dene"));
   }
-});
+}

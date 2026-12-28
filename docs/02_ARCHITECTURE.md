@@ -30,6 +30,8 @@ Uygulama ve veritabanı Render'da, Frankfurt bölgesinde çalışır. Ayarlar `r
 
 ### Bir siparişin akışı
 
+Pişirme göstergesi ve sipariş kartı aynı `ovenDisplay` sonucunu kullanır. Böylece hızlı makine de dahil olmak üzere iki gösterge aynı anda durum değiştirir.
+
 `restaurant.js` açık siparişleri tezgâhta bekleyen müşteriler olarak gösterir. Müşteriye tıklamak aynı numaralı kartı seçer. Aşçı, oyuncunun işlemlerine göre yer değiştirir. Hareketler sipariş süresini veya sunucuya giden servis isteğini geciktirmez. Hareket azaltma tercihi açıksa karakterler doğrudan konumlarına geçer.
 
 Tarayıcı her müşteri için ayrı bir kova ve pişirme durumu tutar. Müşteri değiştirildiğinde pişirme sürer. İkinci makine, aynı anda iki siparişin pişmesine izin verir. Pişme sınırları ve kova kapasiteleri `GET /api/catalog` yanıtından okunur.
