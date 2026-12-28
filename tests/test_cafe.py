@@ -43,6 +43,7 @@ def cafe(client, clock, monkeypatch):
         page.clock.install(time=clock.now)
         page.clock.pause_at(clock.now.timestamp() * 1000 + 1000)
         page.goto("http://waffle.test/")
+        page.get_by_text("Oyna", exact=True).click()
         page.locator(".guide summary").click()
         assert page.locator(".guide ol").is_visible()
         page.locator(".guide summary").click()
@@ -120,6 +121,7 @@ def test_upgrade_effects(cafe, clock):
             update(Player).where(Player.token_hash == routes.hash_token(key)).values(money=700)
         )
     cafe.reload()
+    cafe.get_by_text("Devam et").click()
     for i in range(3):
         cafe.locator(".upgrades button").nth(i).click()
         pw.expect(cafe.locator(".upgrades button").nth(i)).to_have_text("Alındı")
@@ -290,3 +292,35 @@ def test_last_result_stays_before_receipt(cafe, clock):
     assert not cafe.locator(".receipt").count()
     advance(cafe, clock, 3)
     cafe.locator(".receipt").wait_for()
+
+
+def test_title_screen(cafe, clock):
+    """Yarım oyun açılıştan sürer, açık günde ise açılış oyuncuyu bekletmez."""
+    cafe.reload()
+    cafe.get_by_role("button", name="Nasıl oynanır?").click()
+    assert cafe.locator("dialog[open] li").count() == 4
+    cafe.get_by_role("button", name="Kapat").click()
+    cafe.get_by_role("button", name="Liderlik tablosu").click()
+    cafe.locator("dialog[open]").get_by_text("Henüz 5 günü bitiren yok", exact=False).wait_for()
+    cafe.keyboard.press("Escape")
+    cafe.set_viewport_size({"width": 360, "height": 640})
+    assert cafe.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    cafe.get_by_text("Devam et").click()
+    cafe.locator(".shop").wait_for()
+    start(cafe, clock)
+    cafe.reload()
+    cafe.locator(".ticket:visible").first.wait_for()
+
+
+def test_title_waits_for_sleeping_server(cafe):
+    cafe.route("**/health", lambda route: route.abort())
+    cafe.reload()
+    cafe.get_by_text("Kafe açılıyor").wait_for()
+    assert cafe.locator(".play").is_disabled()
+    # İkinci deneme de başarısız olunca açıklama çıkar.
+    cafe.wait_for_function("document.querySelector('.title-links')")
+    cafe.clock.run_for(3000)
+    cafe.get_by_text("Sunucu uyanıyor", exact=False).wait_for()
+    cafe.unroute("**/health")
+    cafe.clock.run_for(3000)
+    cafe.get_by_text("Devam et").wait_for()

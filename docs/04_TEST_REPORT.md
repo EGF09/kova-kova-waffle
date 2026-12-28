@@ -30,8 +30,8 @@ Son yerel çalıştırma: 28 Aralık 2026
 | `tests/test_health.py` | 3 | 3 | 0 |
 | `tests/test_game.py` | 34 | 34 | 0 |
 | `tests/test_web.py` | 5 | 5 | 0 |
-| `tests/test_cafe.py` | 12 | 12 | 0 |
-| **Toplam** | **93** | **93** | **0** |
+| `tests/test_cafe.py` | 14 | 14 | 0 |
+| **Toplam** | **95** | **95** | **0** |
 
 28 Aralık 2026 tarihinde Chrome ve Playwright ile dört ekran testi çalıştırıldı. Tarayıcı istekleri FastAPI TestClient üzerinden PostgreSQL test şemasına yönlendirildi. Tarayıcı ve sunucu saatleri birlikte ilerletildi. Her gün bir sipariş servis edildi, kalan müşterilerin süresi geçirildi ve beşinci gün takma ad sıralamada doğrulandı.
 
@@ -45,6 +45,8 @@ Chrome testleri sürükleyerek malzeme eklemeyi, seçili müşteri dışındaki 
 
 Müşteri gelmeden pişirmeye başlama, müşteri ayrılınca hazırlığın korunması ve çöp kutusuyla yalnızca etkin makinenin temizlenmesi Chrome ile doğrulandı. API testi, müşterinin gelişinden önce pişirilmeye başlanan waffle’ın servis edilebildiğini doğruladı.
 
+Açılış ekranı: Chrome testleri yarım oyunun açılıştan sürmesini, açık günde doğrudan tezgâha dönülmesini ve sunucu uyanırken düğmenin kapalı kalmasını sınar.
+
 Denge denemesi: 28 Aralık 2026'da önceki sürüm canlıda gerçek saatle bir betikle 5 gün oynandı, 35 müşterinin 34'üne servis yapıldı. Müşteri aralarında uzun boşluklar, ilk gün yetersiz malzeme ve eksik kovaya tam ücret görüldü. Düzeltmeden sonra yerelde 5 gün masaüstü, 2 gün telefon boyutunda oynandı: 3. gün 123 saniyeden 34 saniyeye indi, 46 müşterinin hepsine servis yapıldı. Betik bir insandan hızlıdır, zorluk gerçek oyuncularla ayrıca denenmelidir.
 
 Güncel CI sonuçları: https://github.com/EGF09/kova-kova-waffle/actions
@@ -52,7 +54,7 @@ Güncel CI sonuçları: https://github.com/EGF09/kova-kova-waffle/actions
 ## Bilinen Kısıtlar
 
 - Önceki sürüm canlıda TubaTest adıyla otomatik oynandı. Beş günde 35 müşteri ve 2.094 ₺ kazanç doğrulandı. Yeni sürükleme ve ses kontrolleri yalnızca yerelde sınandı.
-- Tarayıcı testleri Chrome ve Playwright gerektirir. Varsayılan CI paketlerinde Playwright olmadığı için bu on iki test atlanır.
+- Tarayıcı testleri Chrome ve Playwright gerektirir. Varsayılan CI paketlerinde Playwright olmadığı için bu on dört test atlanır.
 - Pişme süresini tarayıcı bildirir. Sunucu yalnızca geçen süreden uzun olmadığını denetler (ADR-01).
 - Entegrasyon testleri çalışan bir PostgreSQL ister, veritabanı yoksa ilgili test başarısız olur.
 - Test istemcisi, kullanılan `httpx` paketinin ileride değişeceğine dair bir uyarı veriyor. Sonuçları etkilemiyor.

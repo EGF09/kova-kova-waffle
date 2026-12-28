@@ -1,0 +1,91 @@
+/* Açılış: gökyüzü, deniz ve kumsal önünde büfe. Üst çubuk burada yalnızca ses düğmesini taşır. */
+body:has(.title) .awning { position:absolute; inset:0 0 auto; margin:0; background:none; justify-content:flex-end }
+body:has(.title) .awning::after, body:has(.title) .sign { display:none }
+.title {
+  --cafe:clamp(190px,37svh,360px);
+  --sun:84% 20%;
+  --sun-size:3.4rem;
+  position:relative;
+  display:grid;
+  place-items:center;
+  max-width:none;
+  min-height:100svh;
+  padding:4.5rem 1rem calc(var(--cafe) + 1.5rem);
+  overflow:hidden;
+  background:
+    radial-gradient(circle at var(--sun),#ffe48a 0 var(--sun-size),#ffe48a55 calc(var(--sun-size) + 1px) calc(var(--sun-size) * 1.35),transparent calc(var(--sun-size) * 1.35 + 1px)),
+    linear-gradient(#9be0ec,#dff5ee calc(100% - var(--cafe) - 4rem),#49b4cd 0,#7dd0dc calc(100% - var(--cafe) + 1rem),#f6d79d 0);
+}
+.title .restaurant {
+  position:absolute;
+  bottom:0;
+  left:50%;
+  width:max(100%,calc(var(--cafe) * 4.2));
+  height:var(--cafe);
+  margin:0;
+  transform:translateX(-50%);
+  border-width:4px 0 0;
+  border-radius:0;
+  box-shadow:none;
+}
+.title .chef { left:50% }
+.title-menu { position:relative; z-index:1; display:grid; justify-items:center; gap:.9rem; text-align:center }
+.logo { display:flex; align-items:center; gap:1.2rem; margin-bottom:.4rem }
+.logo img { width:clamp(120px,22svh,210px); transform:rotate(-7deg) }
+.logo h1 {
+  font-size:clamp(2.9rem,8vw,5.6rem);
+  line-height:.92;
+  letter-spacing:-.03em;
+  color:#773729;
+  text-align:left;
+  -webkit-text-stroke:.16em #fffaf0;
+  paint-order:stroke fill;
+  filter:drop-shadow(0 5px 0 #77372940);
+}
+.logo em { display:block; font-style:normal; color:#bd3558 }
+.title .play { min-width:min(19rem,82vw); min-height:4rem; font:800 1.6rem/1 var(--display); border-radius:20px }
+.title .play:enabled { border-color:#fffaf0; box-shadow:0 6px #7d1f3c }
+.title .play:enabled:active { transform:translateY(4px); box-shadow:0 2px #7d1f3c }
+.title-status { min-height:1.5em; font-weight:600 }
+.title-status:empty { display:none }
+.title-links { display:flex; flex-wrap:wrap; justify-content:center; gap:.7rem }
+
+.sheet {
+  width:min(30rem,calc(100vw - 2rem));
+  max-height:calc(100svh - 2rem);
+  padding:1.5rem;
+  overflow:auto;
+  color:var(--text);
+  background:#fffaf0;
+  border:3px solid #75492d;
+  border-radius:20px;
+}
+.sheet::backdrop { background:#512b2899 }
+.sheet h2 { font-size:1.6rem; margin-bottom:1rem }
+.sheet form { margin-top:1.2rem }
+.sheet form button { width:100% }
+.steps { display:grid; gap:.9rem; counter-reset:step }
+.steps li { display:grid; grid-template-columns:2.6rem 1fr; column-gap:.9rem; counter-increment:step }
+.steps li::before {
+  content:counter(step);
+  grid-row:span 2;
+  align-self:center;
+  display:grid;
+  place-items:center;
+  height:2.6rem;
+  font:800 1.3rem/1 var(--display);
+  color:#fff;
+  background:var(--accent);
+  border-radius:50%;
+}
+.steps strong { display:block; font:800 1.1rem/1.3 var(--display) }
+
+@media (max-width:620px) {
+  .title { --sun:16% 9%; --sun-size:2rem }
+  .logo { flex-direction:column; gap:.2rem }
+  .logo h1 { text-align:center; font-size:clamp(2.9rem,17vw,4.4rem) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .logo { animation:logo-in .6s cubic-bezier(.2,1.5,.4,1) both }
+}
+@keyframes logo-in { from { transform:translateY(-2.5rem) scale(.86); opacity:0 } }
