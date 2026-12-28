@@ -1,0 +1,169 @@
+:root {
+  --ground:#ffe8dc; --ground-deep:#f7c6b5; --surface:#fffdf6;
+  --accent:#bb375b; --accent-deep:#8a2345; --text:#512b28; --text-soft:#795043;
+  --radius:14px; --line:#efd4bc;
+}
+body {
+  background-color:#fff0db;
+  background-image:radial-gradient(#e9927940 1px, transparent 1.5px);
+  background-size:17px 17px;
+}
+.awning { background:#ac3454; z-index:4 }
+.awning::after { --accent:#ac3454 }
+.till { margin-left:auto }
+.audio-menu { position:relative; font-weight:800 }
+.audio-menu summary, .guide summary { cursor:pointer; list-style:none; text-align:center }
+summary::-webkit-details-marker { display:none }
+.audio-menu summary { color:#612535; background:#fff3d9; padding:.45rem .9rem; border-radius:22px }
+.audio-menu > div {
+  position:absolute; right:0; top:calc(100% + .7rem); padding:1rem;
+  color:var(--text); background:var(--surface); border:2px solid; border-radius:18px;
+  width:min(290px,92vw); display:grid; gap:.6rem; box-shadow:0 8px 25px #502c2440;
+}
+.audio-menu input { font-size:.85rem; padding:.4rem; min-height:2rem }
+.audio-menu small { font-weight:400 }
+.login { grid-template-columns:1.4fr 1fr; gap:1.5rem; align-items:start }
+.login .restaurant { grid-column:1/-1; width:100%; height:clamp(175px,26vh,255px) }
+.login .chef { animation:chef-tour 10s ease-in-out infinite alternate }
+@keyframes chef-tour { 0%,10%{left:68%} 35%,50%{left:48%} 82%,100%{left:22%} }
+.welcome { position:relative; padding:1.3rem; background:#fffaf0; border:2px solid #78432c; border-radius:24px; box-shadow:0 5px #ad644e44 }
+.login .mascot { float:left; width:27%; margin:0 .8rem .5rem 0; transform:rotate(-7deg) }
+.login h1 { font-size:clamp(2rem,4vw,3.8rem); color:#773729; line-height:.96; letter-spacing:-.04em; overflow:hidden }
+.login h1 em { display:block; color:#bd3558; text-shadow:0 3px #ffc16a; font-style:normal }
+.login .welcome > p { clear:both; font-size:1.02rem; margin:.8rem 0 }
+.login .field-row { max-width:none }
+.guide summary { margin-top:.9rem; color:#97314c; text-decoration:underline; text-underline-offset:4px }
+.guide ol { padding-left:1.6rem; list-style:decimal; margin-top:.8rem }
+.guide li { padding:.2rem }
+.guide li::marker { font-weight:800; color:var(--accent) }
+.board .ranking li:nth-child(-n+3) .rank { color:#99314c; font-weight:800 }
+.restaurant { height:clamp(225px,33vh,310px); border-color:#78432c; background-color:#fbe3cd }
+.promenade { position:absolute; width:20%; height:27%; top:17%; overflow:hidden; z-index:-1; pointer-events:none }
+.walk-1 { left:6% }
+.walk-2 { left:54% }
+.walker { height:85%; width:30%; position:absolute; bottom:-10%; opacity:.79; animation:stroll 13s linear infinite }
+.walk-2 .walker { animation-direction:reverse; animation-delay:-6s }
+@keyframes stroll { from { left:-32% } to { left:105% } }
+.restaurant .counter-iron, .restaurant .counter-iron:disabled {
+  position:absolute; left:9%; width:10%; top:31%; height:21%; min-height:0; padding:0;
+  background:transparent; border:0; box-shadow:none;
+}
+.restaurant .counter-iron:hover:enabled { background:#fff5bd44; outline:2px dashed #fff7d9 }
+.counter-iron::after { content:""; position:absolute; right:17%; bottom:18%; width:10%; aspect-ratio:1; border-radius:100% }
+.counter-iron[data-stage=done]::after { background:#75f463; box-shadow:0 0 10px #9aff79 }
+.counter-iron[data-stage=burnt]::after { background:red; box-shadow:0 0 10px red }
+.restaurant .visitor { z-index:1 }
+.restaurant .visitor[aria-pressed=true] { z-index:2 }
+.bubble {
+  background:#fffdf4; border:2px solid #6a3728; position:absolute; left:50%; transform:translateX(-50%);
+  bottom:88%; width:max-content; padding:4px 9px; border-radius:16px;
+  box-shadow:0 3px #572f2844; font-size:.77rem; pointer-events:none;
+}
+.bubble::after { content:""; position:absolute; bottom:-6px; left:46%; width:9px; height:9px; transform:rotate(45deg); background:inherit; border:solid #6a3728; border-width:0 2px 2px 0 }
+.bubble > span { display:flex; justify-content:center }
+.bubble .ingredient-icon { width:clamp(18px,2.2vw,28px); height:auto }
+.visitor[aria-pressed=true] .bubble { background:#fff4b9 }
+.visitor.angry .bubble, .visitor[data-mood=rejected] .bubble { background:#ffd2d1 }
+.visitor[data-mood=served] .bubble { background:#ceefbc }
+.visitor[data-mood=served] .sprite { animation:cheer .32s ease-in-out alternate 3 }
+.visitor[data-mood=served] b { color:#c31f4c }
+@keyframes cheer { to { transform: translateY(-9px) rotate(-6deg) } }
+.profit {
+  position:fixed; z-index:5; right:10%; top:18%; pointer-events:none; border:2px solid #854c20;
+  padding:.6rem 1rem; background:#ffda59; font-weight:800; color:#65321a;
+  border-radius:2rem; animation:earn 1.8s ease-out forwards;
+}
+@keyframes earn { 70% { opacity:1 } to { transform:translateY(-70px); opacity:0 } }
+.desk button.iron {
+  width:min(90%,145px); margin:auto; padding:10px; border:6px solid #ad2a40;
+  position:relative; background:#483b34; border-radius:28%; perspective:400px;
+}
+.desk button.iron:hover:enabled { background:#362625; border-color:#e74958 }
+.iron .lid {
+  position:absolute; inset:-4px; background:linear-gradient(#ff9298,#c93651);
+  border:4px solid #872634; border-radius:27%; transform-origin:50% 0;
+  transform:rotateX(87deg); transition:transform .35s; pointer-events:none;
+}
+.lid::after { content:""; position:absolute; bottom:10%; left:25%; width:50%; height:12%; background:#5a312a; border-radius:10px }
+.iron[data-stage=empty] .lid { transform:none }
+.iron[data-stage=empty] .lid::before { content:"✦"; font-size:2rem; color:#ffe6a2; line-height:2.3 }
+.iron.heating .vapor {
+  position:absolute; left:25%; top:25%; height:26%; width:13%; border-radius:100%; background:#fff;
+  filter:blur(3px); animation:steam 1.35s infinite; pointer-events:none;
+}
+.iron .vapor:nth-last-child(2) { left:45%; animation-delay:-.8s }
+.iron .vapor:last-child { left:65%; animation-delay:-.4s }
+.iron[data-stage=burnt] .vapor { background:#46322a; width:24% }
+@keyframes steam { from { opacity:.9 } to { transform:translate(12px,-190%) scale(1.6); opacity:0 } }
+.carry { cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none }
+.carry:active { cursor:grabbing }
+.carried {
+  position:fixed!important; z-index:30; pointer-events:none!important; margin:0!important;
+  transform:translate(-50%,-55%) rotate(-7deg) scale(.8); opacity:.93; box-shadow:0 10px 16px #572d2640;
+}
+.carried * { pointer-events:none!important }
+button.carried { width:156px; display:flex; background:#fff4bb; align-items:center; justify-content:space-between }
+.cup.carried { width:160px; min-height:130px }
+.drop-here { outline:4px dashed #108064!important; outline-offset:3px }
+.delivering .visitor .bubble { pointer-events:auto }
+.cup {
+  width:90%; max-width:185px; padding:5px 12px; border:4px solid #884832;
+  background:linear-gradient(90deg,#f8a39166,#fff4dc80 35%,#f8a39166),#fff0ce;
+  box-shadow:inset 0 -12px #d74a5d, 0 5px #76432f22; position:relative;
+  border-radius:8px 8px 32px 32px; justify-content:flex-start;
+}
+.cup::before { content:""; position:absolute; inset:-8px -8px auto; height:10px; border-radius:10px; background:#f77481; border:3px solid #8a3935 }
+.cup:has(.waffle-pieces[hidden]:only-child)::after { content:"Katları buraya bırak"; margin:auto; color:#83543e; font-weight:600; font-size:.85rem }
+.cup .slice { background:#fffcf4; height:21px; position:relative }
+.slice.strawberry { background:#ffcfce }
+.slice.kiwi,.slice.pistachio { background:#e2eda9 }
+.slice.banana { background:#fff096 }
+.slice.blueberry { background:#ddd8ff }
+.slice.hazelnut { background:#f3d4ab }
+.slice small { font-size:.76rem }
+.waffle-pieces { height:31px; display:flex; justify-content:center; margin-bottom:6px }
+.waffle-pieces i {
+  width:25%; height:100%; border:2px solid #b86624; border-radius:7px;
+  background:repeating-linear-gradient(#ffc56b 0 3px,transparent 3px 8px),repeating-linear-gradient(90deg,#ffc56b 0 3px,#d9852d 3px 8px);
+  transform:rotate(-9deg);
+}
+.waffle-pieces i:nth-child(even) { transform:rotate(12deg) }
+.slice.fall, .waffle-pieces.fall i { animation:fall-in .42s ease-out }
+@keyframes fall-in { from { opacity:.3; transform:translateY(-24px) rotate(-8deg) } 75% { transform:translateY(4px) } }
+.slice[class*="chocolate"] { --sauce:#834729; background:var(--sauce); color:white }
+.slice.white_chocolate { --sauce:#fff4cc; color:#603022 }
+.slice.dark_chocolate { --sauce:#49211d }
+.slice.fall[class*="chocolate"]::after {
+  content:""; position:absolute; bottom:80%; width:9px; height:75px;
+  border-radius:6px; background:var(--sauce); animation:pour .55s both; transform-origin:bottom;
+}
+@keyframes pour { to { transform:scaleY(0) } }
+.sprinkles.fall::after { content:""; position:absolute; height:7px; width:4px; background:#fa2456; box-shadow:20px 6px #7c3afb,-35px 2px #2bb68b,40px 0 #ff811f,-20px -8px #2698db; animation:scatter .65s both }
+@keyframes scatter { from { transform:translateY(-70px) } to { opacity:0 } }
+@media(max-width:768px) {
+  .login { grid-template-columns:1fr }
+  .guest,.bubble strong { display:none }
+  .restaurant,.login .restaurant { height:190px }
+  .bubble { padding:4px; font-size:.65rem; max-width:23vw }
+  .bubble > span { flex-wrap:wrap }
+  .bubble .ingredient-icon { width:16px; height:16px }
+  .restaurant button.visitor { height:39% }
+  .sign { font-size:1rem }
+  .awning { gap:.4rem; padding:.5rem }
+  .price { padding:.25rem .45rem; font-size:.95rem }
+  .audio-menu summary { font-size:.85rem; padding:.4rem }
+  .login .field-row { flex-wrap:wrap }
+  .login .field-row button { width:100% }
+  .cup { padding:6px 2px; width:95% }
+  .slice small { font-size:.69rem }
+  .desk button.iron { width:min(90%,112px) }
+}
+@media(prefers-reduced-motion:reduce) {
+  .login .chef,.walker,.visitor .sprite,.desk button.iron,.iron .lid,.iron .vapor,.profit,.fall,.fall::after,.waffle-pieces.fall i { animation:none!important; transition:none!important }
+  .fall::after { display:none }
+}
+.stations, .cup-actions { display:flex; gap:.4rem; width:100% }
+.stations { margin-bottom:.7rem }
+.stations button, .cup-actions button { flex:1; font-size:.9rem }
+.stations [aria-pressed=true] { background:#fff0ba; border-color:#a65612 }
+.cup-actions .trash:enabled { color:#a52b40; border-color:#b35152; background:#ffe8e7 }

@@ -221,13 +221,14 @@ def start_day(player: LockedPlayer, db: Db, now: Now) -> StateOut:
 
 @router.post("/orders/{order_id}/serve")
 def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now: Now) -> ServeOut:
-    order = db.scalar(
-        select(Order)
+    row = db.execute(
+        select(Order, GameDay.started_at)
         .join(GameDay, GameDay.id == Order.game_day_id)
         .where(Order.id == order_id, GameDay.player_id == player.id)
-    )
-    if not order:
+    ).one_or_none()
+    if row is None:
         raise ApiError(404, "ORDER_NOT_FOUND", "Sipariş bulunamadı.")
+    order, day_started_at = row
     if order.status != "open":
         raise ApiError(409, "ORDER_CLOSED", "Bu sipariş daha önce kapandı.")
     timing = rules.timing_error(
@@ -239,8 +240,8 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
             "Müşteri henüz gelmedi." if timing == "ORDER_NOT_ARRIVED" else "Müşterinin sabrı bitti."
         )
         raise ApiError(409, timing, message)
-    if timedelta(milliseconds=body.baked_ms) > now - order.arrives_at:
-        raise ApiError(422, "INVALID_BAKE_TIME", "Pişme süresi geçen süreden uzun olamaz.")
+    if timedelta(milliseconds=body.baked_ms) > now - day_started_at:
+        raise ApiError(422, "INVALID_BAKE_TIME", "Pişirme gün başlamadan önce başlayamaz.")
     rules.check_capacity(body.bucket_size, body.ingredients)
     rules.check_waffle(body.baked_ms, _upgrades(db, player))
 

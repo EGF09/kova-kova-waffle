@@ -30,13 +30,15 @@ Uygulama ve veritabanı Render'da, Frankfurt bölgesinde çalışır. Ayarlar `r
 
 ### Bir siparişin akışı
 
+`drag.js` fare, dokunma ve kalem hareketlerini Pointer Events ile işler. Sürükleyerek bırakma ve düğmeler aynı malzeme ekleme ve servis kontrollerini çağırır. Sürüklemede hedef, kovanın bırakıldığı müşteri veya sipariş kartıdır. Düğme seçili müşteriyi kullanır. `sounds.js` efektleri Web Audio ile üretir. Seçilen müzik dosyası sekme içinde bir nesne URL’si ile çalınır.
+
 Pişirme göstergesi ve sipariş kartı aynı `ovenDisplay` sonucunu kullanır. Böylece hızlı makine de dahil olmak üzere iki gösterge aynı anda durum değiştirir.
 
 `restaurant.js` açık siparişleri tezgâhta bekleyen müşteriler olarak gösterir. Müşteriye tıklamak aynı numaralı kartı seçer. Aşçı, oyuncunun işlemlerine göre yer değiştirir. Hareketler sipariş süresini veya sunucuya giden servis isteğini geciktirmez. Hareket azaltma tercihi açıksa karakterler doğrudan konumlarına geçer.
 
-Tarayıcı her müşteri için ayrı bir kova ve pişirme durumu tutar. Müşteri değiştirildiğinde pişirme sürer. İkinci makine, aynı anda iki siparişin pişmesine izin verir. Pişme sınırları ve kova kapasiteleri `GET /api/catalog` yanıtından okunur.
+Tarayıcı her makine için ayrı bir kova ve pişirme durumu tutar. Müşteri ayrıldığında yalnızca servis hedefi ve malzeme önerileri değişir. Pişme sınırları ve kova kapasiteleri `GET /api/catalog` yanıtından okunur.
 
-Ekran, açık kovalara ayrılan malzemeleri kullanılabilir stoktan geçici olarak düşer. Son kat çıkarılırsa veya müşteri giderse ilgili miktar serbest kalır. Servis sürerken tekrar gönderim engellenir. Sonrasında `GET /api/state` ile stok, kasa ve siparişler yenilenir. Sayfa yenilenirse henüz gönderilmeyen kova ve pişirme ilerlemesi kaybolur.
+Ekran, açık kovalara ayrılan malzemeleri kullanılabilir stoktan geçici olarak düşer. Son kat çıkarılırsa veya hazırlık çöpe atılırsa ilgili miktar serbest kalır. Servis sürerken tekrar gönderim engellenir. Sonrasında `GET /api/state` ile stok, kasa ve siparişler yenilenir. Gün bitince veya sayfa yenilenince henüz gönderilmeyen kova ve pişirme ilerlemesi kaybolur.
 
 ```mermaid
 sequenceDiagram
@@ -151,7 +153,7 @@ Gün, süresi dolunca veya açık sipariş kalmayınca biter. Bunun için ayrı 
 | `409 OUT_OF_STOCK` | Malzeme yetersiz | Evet |
 | `422 BUCKET_OVERFLOW` | Kova kapasitesi aşıldı | Evet |
 | `422 WAFFLE_RAW` / `422 WAFFLE_BURNT` | Waffle çiğ veya yanık | Evet |
-| `422 INVALID_BAKE_TIME` | Pişme süresi, müşteri geldiğinden beri geçen süreden uzun | Evet |
+| `422 INVALID_BAKE_TIME` | Pişme süresi, oyun günü başladığından beri geçen süreden uzun | Evet |
 
 Kurala uygun ama çok hatalı kovayı müşteri almaz: yanıt `200` ve `accepted: false` olur, malzemeler harcanır, sipariş `rejected` olarak kapanır.
 

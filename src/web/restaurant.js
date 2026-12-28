@@ -1,4 +1,5 @@
-import { h } from "./common.js";
+import { h, ingredientIcon, BUCKETS } from "./common.js";
+import { sound } from "./sounds.js";
 
 const styles = [
   ["#ffcd9e", "#61352b", "#ea5560"],
@@ -29,7 +30,7 @@ function person(index, chef = false) {
       <path fill="${hair}" d="M17 53Q4 16 44 15Q83 12 73 53L62 35Q56 44 33 43l5-7Q24 46 17 53Z"/>
       ${!chef && index % 3 === 0 ? '<g fill="'+hair+'"><circle cx="18" cy="27" r="12"/><circle cx="72" cy="27" r="12"/></g>' : ""}
       <path d="M33 51v4m24-4v4" stroke-width="5"/>
-      <path d="M40 62q5 5 10 0" fill="none"/>
+      <path class="mouth" d="M40 62q5 5 10 0" fill="none"/>
       <path d="M23 60h5m34 0h5" stroke="#ec8364" stroke-width="4"/>
       ${!chef && index % 3 === 1 ? '<g fill="none" stroke-width="2"><circle cx="33" cy="53" r="9"/><circle cx="57" cy="53" r="9"/><path d="M42 52h6"/></g>' : ""}
       ${chef ? '<path fill="#fffdf4" d="M20 34v-9C3 13 24 1 34 10Q46-4 57 10C77 1 85 22 70 26v8Z"/><path d="M23 27h44" stroke="#decbbb"/>' : ""}
@@ -37,9 +38,23 @@ function person(index, chef = false) {
   return sprite;
 }
 
-export function restaurant() {
+function speech(ticket) {
+  const recipe = h("span", { class:"bubble", "aria-hidden":"true" },
+    h("strong", {}, BUCKETS[ticket.order.bucket_size].split(" ")[0]),
+    h("span", {}, ticket.order.ingredients.map(ingredientIcon)));
+  return recipe;
+}
+
+export function restaurant(onCook) {
   const chef = h("div", { class: "chef", "aria-hidden": "true" }, person(0, true));
   const room = h("div", { class: "restaurant", "aria-label": "Waffle restoranı" }, chef);
+  for (const index of [1, 2]) {
+    room.append(h("div", { class:"promenade walk-" + index, "aria-hidden":"true" },
+      h("div", { class:"walker walking" }, person(index))));
+  }
+  const machine = h("button", { type:"button", class:"counter-iron", disabled:true,
+    "aria-label":"Tezgâhtaki waffle makinesi", onclick: () => onCook?.() });
+  if (onCook) room.append(machine);
   const guests = new Map();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let stopWalking;
@@ -60,8 +75,13 @@ export function restaurant() {
       guests.delete(ticket);
       guest.disabled = true;
       guest.classList.add("leaving", "walking");
+      guest.dataset.mood = ticket.order.status;
       guest.setAttribute("aria-hidden", "true");
-      guest.querySelector("b").textContent = ticket.order.status === "served" ? "♥" : "…";
+      const accepted = ticket.order.status === "served";
+      guest.querySelector("b").textContent = accepted ? "♥" : "!";
+      guest.querySelector(".bubble").textContent = accepted ? "Harika!" :
+        ticket.order.status === "rejected" ? "Yanlış sipariş…" : "Çok bekledim!";
+      if (!accepted) guest.querySelector(".mouth").setAttribute("d", "M40 65q5-6 10 0");
       if (reduced.matches) guest.remove();
       else guest.addEventListener("animationend", event => {
         if (event.animationName === "exit-cafe") guest.remove();
@@ -74,7 +94,9 @@ export function restaurant() {
         guest = h("button", {
           class: "visitor walking", type: "button",
           "aria-label": number + ". müşteriyi seç", onclick: () => ticket.card.click(),
-        }, person(ticket.index), h("b", {}, "#" + number));
+        }, person(ticket.index), h("b", {}, "#" + number), speech(ticket));
+        guest.dataset.ticket = ticket.index;
+        sound("door");
         guests.set(ticket, guest);
         guest.addEventListener("animationend", event => {
           if (event.animationName === "enter-cafe") guest.classList.remove("walking");
@@ -82,6 +104,11 @@ export function restaurant() {
         room.append(guest);
       }
       guest.style.setProperty("--spot", [24, 48, 72][slot] + "%");
+      const angry = ticket.patience.value < .25;
+      if (guest.classList.contains("angry") !== angry) {
+        guest.classList.toggle("angry", angry);
+        guest.querySelector(".mouth").setAttribute("d", angry ? "M40 65q5-6 10 0" : "M40 62q5 5 10 0");
+      }
       guest.setAttribute("aria-pressed", String(ticket === selected));
     });
     if (chef.dataset.station === "guest" && selected) approach(selected);
@@ -91,5 +118,5 @@ export function restaurant() {
     const guest = guests.get(ticket);
     if (guest) move("guest", Number.parseFloat(guest.style.getPropertyValue("--spot")));
   }
-  return { room, move, approach, update, close: () => clearTimeout(stopWalking) };
+  return { room, move, approach, update, machine, close: () => clearTimeout(stopWalking) };
 }
