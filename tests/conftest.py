@@ -31,10 +31,10 @@ class Clock:
 class Game:
     """Bir oyuncunun istekleri."""
 
-    def __init__(self, client: TestClient, clock: Clock, nickname: str = "Ege"):
+    def __init__(self, client: TestClient, clock: Clock, nickname: str = "Ege", mode="classic"):
         self.client = client
         self.clock = clock
-        created = client.post("/api/players", json={"nickname": nickname})
+        created = client.post("/api/players", json={"nickname": nickname, "mode": mode})
         assert created.status_code == 201, created.text
         self.headers = {"Authorization": f"Bearer {created.json()['token']}"}
 
@@ -92,6 +92,11 @@ def clock(client):
 @pytest.fixture
 def game(client, clock):
     return Game(client, clock)
+
+
+@pytest.fixture
+def endless(client, clock):
+    return Game(client, clock, mode="endless")
 
 
 @pytest.fixture

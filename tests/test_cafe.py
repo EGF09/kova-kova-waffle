@@ -27,7 +27,7 @@ def cafe(client, clock, monkeypatch):
             k: v for k, v in request.headers.items() if k in ("authorization", "content-type")
         }
         response = client.request(
-            request.method, url.path, headers=headers, content=request.post_data
+            request.method, f"{url.path}?{url.query}", headers=headers, content=request.post_data
         )
         route.fulfill(
             status=response.status_code,
@@ -96,6 +96,8 @@ def test_baking_and_capacity_errors(cafe, clock):
 
 def test_five_days(cafe, clock):
     for day in range(1, 6):
+        # Alışveriş ekranı aceleciyi 2. günden, gurmeyi 3. günden itibaren haber verir.
+        assert cafe.locator(".today .special").count() == min(day - 1, 2)
         start(cafe, clock)
         cafe.locator(".bake").click()
         order = cafe.locator(".ticket:visible").first
@@ -536,3 +538,85 @@ def test_reduced_motion_keeps_still(cafe, clock):
     pw.expect(cafe.locator(".feedback.warning")).to_be_visible()
     running = "document.getAnimations().filter(a => a.playState === 'running').length"
     assert cafe.evaluate(running) == 0
+
+
+def test_endless_mode(cafe, clock):
+    """Sonsuz oyun kendi kaydında sürer, can bitince kendi sıralamasına girer."""
+    # Kurulum beş günlük oyunu 1. kayda açar, sonsuz oyun 2. kayda gider.
+    cafe.locator(".shop").wait_for()
+    open_saves(cafe)
+    cafe.locator(".save-list li").nth(1).get_by_text("Yeni oyun").click()
+    cafe.locator("#nickname").fill("SonsuzTest")
+    cafe.get_by_role("button", name="Sonsuz mod").click()
+    cafe.locator(".cafe").wait_for()
+    assert cafe.locator(".shift h1").inner_text() == "Sonsuz mod"
+    assert cafe.locator(".day-clock").inner_text() == "♥♥♥"
+    assert set(cafe.locator(".pantry button b").all_inner_texts()) == {"∞"}
+    assert cafe.locator(".stations button").count() == 2
+
+    advance(cafe, clock, 3)
+    for _ in range(3):
+        step = cafe.locator(".next")
+        cafe.locator(".ticket:visible").first.wait_for()
+        layers = cafe.locator(".ticket[aria-pressed=true]:visible .ingredient-icon").count()
+        for _ in range(layers + 2):  # Pişir, kovayı seç, malzemeleri ekle.
+            step.click()
+        advance(cafe, clock, 5)
+        step.click()
+        pw.expect(step).to_have_text("Servis et")
+        step.click()
+        cafe.get_by_text("Servis tamam!", exact=False).wait_for()
+        cafe.locator(".desk:not([inert])").wait_for(state="attached")
+        advance(cafe, clock, 8)
+    score = cafe.locator(".till .price").inner_text()
+    assert int(score.removesuffix(" ₺")) > 0
+    cafe.reload()
+    cafe.locator(".cafe").wait_for()
+    assert cafe.locator(".day-clock").inner_text() == "♥♥♥"
+
+    for _ in range(60):
+        advance(cafe, clock, 4)
+        if (
+            cafe.locator(".day-clock").count() == 0
+            or "♡" in cafe.locator(".day-clock").inner_text()
+        ):
+            break
+    assert "bir can gitti" in cafe.locator(".feedback").inner_text()
+    advance(cafe, clock, 300)
+    cafe.locator(".receipt").wait_for()
+    assert score in cafe.locator(".receipt .total").inner_text()
+    cafe.locator(".ranking .mine").wait_for()
+    assert "SonsuzTest" in cafe.locator(".mine").inner_text()
+    cafe.get_by_text("Yeni oyuna başla").click()
+    cafe.get_by_text("Henüz 5 günü bitiren yok", exact=False).wait_for()
+    cafe.locator(".board-tabs button").last.click()
+    cafe.locator(".ranking").get_by_text("SonsuzTest").wait_for()
+    open_saves(cafe)
+    rows = cafe.locator(".save-list li")
+    pw.expect(rows.nth(0)).to_contain_text("1. gün · Kasada 140 ₺")
+    pw.expect(rows.nth(1)).to_contain_text(f"Sonsuz mod bitti · Toplam {score}")
+
+
+def test_endless_ends_when_buckets_are_refused(cafe, clock):
+    """Üçüncü ret oyunu bitirir, son mesaj sonuçtan önce okunabilir."""
+    open_saves(cafe)
+    cafe.locator(".save-list li").nth(1).get_by_text("Yeni oyun").click()
+    cafe.locator("#nickname").fill("RetTest")
+    cafe.get_by_role("button", name="Sonsuz mod").click()
+    cafe.locator(".cafe").wait_for()
+    advance(cafe, clock, 3)
+    for lives in ("♥♥♡", "♥♡♡", "♡♡♡"):
+        cafe.locator(".ticket:visible").first.wait_for()
+        cafe.locator(".bake").click()
+        cafe.locator(".sizes button").first.click()
+        cafe.locator(".pantry button:not(.needed)").first.click()
+        advance(cafe, clock, 5)
+        cafe.locator(".bake").click()
+        cafe.get_by_text("Servis et", exact=True).click()
+        pw.expect(cafe.locator(".feedback")).to_contain_text("Bir can gitti")
+        pw.expect(cafe.locator(".day-clock")).to_have_text(lives)
+        if lives != "♡♡♡":
+            advance(cafe, clock, 3)
+    assert not cafe.locator(".receipt").count()
+    advance(cafe, clock, 3)
+    pw.expect(cafe.locator(".receipt")).to_contain_text("Kovayı almayan")

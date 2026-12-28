@@ -16,17 +16,19 @@ Kurulum yapmadan tarayıcıda oynamak isteyen, kısa turları ve zaman yönetimi
 - Oyuncu olarak servis başarısız olduğunda nedenini öğrenmek istiyorum. Böylece müşteri hâlâ bekliyorsa hatamı düzeltebilirim.
 - Oyuncu olarak gün sonunda kazancımı ve kaçırdığım müşteri sayısını görmek istiyorum. Böylece ertesi gün için hangi geliştirmeyi alacağıma karar verebilirim.
 - Oyuncu olarak beşinci günün sonunda takma adımı ve toplam kazancımı sıralamada görmek istiyorum. Böylece sonucumu diğer oyunlarla karşılaştırabilirim.
+- Oyuncu olarak alışverişle uğraşmadan, canlarım bitene kadar oynamak istiyorum. Böylece en yüksek kazancımı geçmeyi deneyebilirim.
 
 ## MVP Kapsamı
 
 İlk sürüm, tarayıcıda tıklayarak oynanan tek kişilik bir 2D kafe oyunudur.
 
 1. **Giriş ve hazırlık.** Oyun bir açılış ekranıyla başlar. Oyuncu takma adla yeni bir oyun başlatır. Aynı tarayıcıda en fazla üç oyun saklanır, oyuncu istediğine devam eder veya onay vererek siler. Her gün başlamadan önce bütçesiyle malzeme ve geliştirme alabilir. Sunucu hazır olana kadar açılıştaki düğme “Kafe açılıyor…” yazar ve oyun süresi işlemez.
-2. **Siparişler.** Aynı anda en fazla üç müşteri bekler. Her kartta istenen kova boyu, malzemeler ve sabır çubuğu görünür. Sabrı tükenen müşteriye servis yapılamaz.
+2. **Siparişler.** Aynı anda en fazla üç müşteri bekler. Her kartta istenen kova boyu, malzemeler ve sabır çubuğu görünür. Sabrı tükenen müşteriye servis yapılamaz. 2. günden itibaren aceleci, 3. günden itibaren gurme müşteriler de gelir. Görünüşleri ve kartları tiplerini belli eder, alışveriş ekranı o gün kaçının geleceğini yazar.
 3. **Pişirme ve doldurma.** Gösterge çiğ, tam pişmiş ve yanık durumlarını gösterir. Oyuncu küçük, orta veya büyük kovaya sırasıyla en fazla 3, 5 veya 7 malzeme ekleyebilir. Seçili siparişe göre sıradaki düğme parlar. Stok siparişe yetmiyorsa bu yazıyla belirtilir.
 4. **Servis.** Çiğ veya yanık waffle, kapasite aşımı ve yetersiz stok durumunda oyun nedeni gösterir. Sipariş, süre kaldığı sürece düzeltilebilir. Eksik veya yanlış malzeme ücreti ve bahşişi düşürür. Siparişten çok farklı bir kovayı müşteri reddeder. Bu durumda malzemeler harcanır, oyuncu para kazanmaz ve sipariş kapanır.
 5. **Gün sonu.** Süre dolduğunda veya açık sipariş kalmadığında gün biter. Özet ekranı kazancı, mutlu müşteri sayısını ve kaçan müşteri sayısını gösterir.
 6. **Sıralama.** Beş günü tamamlayan oyunlar toplam kazanca göre sıralanır. Alışveriş için harcanan para eldeki bakiyeyi azaltır. Sıralamada sunucunun hesapladığı toplam kazanç kullanılır.
+7. **Sonsuz mod.** Oyuncu isterse günler ve alışveriş olmadan, sınırsız malzemeyle oynar. Kaçan veya kovayı almayan üç müşteriden sonra oyun biter. Kazançlar ayrı bir sıralamada gösterilir.
 
 | Seçenek | İlk sürümde bulunacaklar |
 | :--- | :--- |

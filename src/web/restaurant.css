@@ -88,7 +88,7 @@ body:has(.cafe) .awning { min-height: 3.25rem; margin-bottom: 1.25rem }
 .queue:empty, .queue:not(:has(.ticket:not([hidden]))) { display: none }
 @media(min-width:951px) {
   .cafe .ticket { display: grid; grid-template-columns: 1fr auto; align-items:center; gap: .15rem }
-  .ticket-title, .ticket progress { grid-column: 1/-1 }
+  .ticket-title, .ticket .kind, .ticket progress { grid-column: 1/-1 }
   .ticket .recipe .ingredient-icon { width: 1.45rem; height: 1.45rem }
   .desk section { padding:.65rem; gap:.32rem }
   .desk h2 { margin:0 }

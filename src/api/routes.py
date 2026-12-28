@@ -10,7 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import exists, select
+from sqlalchemy import and_, delete, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from src.api.errors import ApiError
@@ -84,8 +84,34 @@ def _has_waiting_order(now: datetime):
     )
 
 
+def _day_is_over(now: datetime):
+    """Sonsuz modda gün, kaçan ve kovayı almayan müşteriler canları bitirince kapanır."""
+    missed = (
+        select(func.count())
+        .select_from(Order)
+        .where(
+            Order.game_day_id == GameDay.id,
+            or_(
+                Order.status == "rejected",
+                and_(Order.status == "open", Order.expires_at <= now),
+            ),
+        )
+        .correlate(GameDay)
+        .scalar_subquery()
+    )
+    return or_(
+        and_(Player.mode == catalog.Mode.CLASSIC, ~_has_waiting_order(now)),
+        and_(Player.mode == catalog.Mode.ENDLESS, missed >= catalog.ENDLESS_LIVES),
+    )
+
+
 def _is_over(db: Session, day: GameDay, now: datetime) -> bool:
-    return not db.scalar(select(_has_waiting_order(now)).where(GameDay.id == day.id))
+    return db.scalars(
+        select(_day_is_over(now))
+        .select_from(GameDay)
+        .join(Player, Player.id == GameDay.player_id)
+        .where(GameDay.id == day.id)
+    ).one()
 
 
 def _require_closed_cafe(db: Session, player: Player, now: datetime) -> GameDay | None:
@@ -93,6 +119,51 @@ def _require_closed_cafe(db: Session, player: Player, now: datetime) -> GameDay 
     if day and not _is_over(db, day, now):
         raise ApiError(409, "DAY_IN_PROGRESS", "Önce açık olan gün bitmeli.")
     return day
+
+
+def _require_shop(player: Player) -> None:
+    if player.mode == catalog.Mode.ENDLESS:
+        raise ApiError(409, "NO_SHOP", "Sonsuz modda alışveriş yok, malzemeler sınırsız.")
+
+
+def _add_orders(
+    db: Session, day: GameDay, planned: list[rules.PlannedOrder], now: datetime
+) -> None:
+    db.add_all(
+        Order(
+            game_day_id=day.id,
+            customer_type=order.customer_type,
+            bucket_size=order.bucket_size,
+            ingredients=order.ingredients,
+            arrives_at=now + timedelta(seconds=order.arrives_after),
+            expires_at=now + timedelta(seconds=order.expires_after),
+        )
+        for order in planned
+    )
+    day.ends_at = now + timedelta(seconds=max(order.expires_after for order in planned))
+
+
+def _plan_next_customers(db: Session, day: GameDay, now: datetime) -> None:
+    """Sonsuz modda henüz gelmeyenleri siler, yerlerine şu ana göre yenilerini planlar."""
+    served = db.scalar(
+        select(func.count())
+        .select_from(Order)
+        .where(Order.game_day_id == day.id, Order.status == "served")
+    )
+    # Kapıdaki müşteri ekrana gelmiş olabilir, ona dokunulmaz.
+    at_the_door = now + timedelta(seconds=2)
+    db.execute(
+        delete(Order)
+        .where(Order.game_day_id == day.id, Order.status == "open", Order.arrives_at > at_the_door)
+        .execution_options(synchronize_session=False)
+    )
+    waiting = db.scalars(
+        select(Order.expires_at).where(
+            Order.game_day_id == day.id, Order.status == "open", Order.expires_at > now
+        )
+    )
+    seconds = [(expires_at - now).total_seconds() for expires_at in waiting]
+    _add_orders(db, day, rules.plan_endless(served, seconds, SystemRandom()), now)
 
 
 def _pay(player: Player, cost: int) -> None:
@@ -134,6 +205,7 @@ def _state(db: Session, player: Player, now: datetime) -> StateOut:
     stock = db.scalars(select(Stock).where(Stock.player_id == player.id))
     day = _last_day(db, player)
     day_out = None
+    last_day = 1 if player.mode == catalog.Mode.ENDLESS else catalog.LAST_DAY
     if day:
         orders = db.scalars(
             select(Order).where(Order.game_day_id == day.id).order_by(Order.arrives_at)
@@ -147,12 +219,13 @@ def _state(db: Session, player: Player, now: datetime) -> StateOut:
         )
     return StateOut(
         nickname=player.nickname,
+        mode=player.mode,
         money=player.money,
         total_earned=player.total_earned,
         stock={row.ingredient: row.quantity for row in stock},
         upgrades=_upgrades(db, player),
         day=day_out,
-        game_finished=bool(day_out and day_out.is_over and day_out.day_number >= catalog.LAST_DAY),
+        game_finished=bool(day_out and day_out.is_over and day_out.day_number >= last_day),
         server_time=now,
     )
 
@@ -168,21 +241,30 @@ def get_catalog() -> dict:
         "bake_range_ms": rules.bake_range_ms([]),
         "fast_bake_range_ms": rules.bake_range_ms([catalog.Upgrade.FAST_MACHINE]),
         "last_day": catalog.LAST_DAY,
+        "endless_lives": catalog.ENDLESS_LIVES,
+        "special_customers": catalog.SPECIAL_CUSTOMERS,
     }
 
 
 @router.post("/players", status_code=201)
 def create_player(body: NewPlayer, db: Db, now: Now) -> NewPlayerOut:
     token = secrets.token_urlsafe(32)
+    endless = body.mode == catalog.Mode.ENDLESS
     player = Player(
         nickname=body.nickname,
+        mode=body.mode,
         token_hash=hash_token(token),
-        money=catalog.START_MONEY,
+        money=0 if endless else catalog.START_MONEY,
         created_at=now,
     )
     db.add(player)
     db.flush()
-    db.add_all(Stock(player_id=player.id, ingredient=item) for item in catalog.Ingredient)
+    if endless:
+        # Alışveriş olmadığı için ikinci makine baştan açıktır.
+        machine = catalog.Upgrade.SECOND_MACHINE
+        db.add(PlayerUpgrade(player_id=player.id, upgrade=machine, bought_at=now))
+    else:
+        db.add_all(Stock(player_id=player.id, ingredient=item) for item in catalog.Ingredient)
     db.commit()
     return NewPlayerOut(token=token, state=_state(db, player, now))
 
@@ -194,6 +276,7 @@ def get_state(player: CurrentPlayer, db: Db, now: Now) -> StateOut:
 
 @router.post("/stock/purchases")
 def buy_stock(body: StockPurchase, player: LockedPlayer, db: Db, now: Now) -> StateOut:
+    _require_shop(player)
     _require_closed_cafe(db, player, now)
     _pay(player, catalog.INGREDIENT_PRICES[body.ingredient] * body.quantity)
     db.get_one(Stock, (player.id, body.ingredient)).quantity += body.quantity
@@ -203,6 +286,7 @@ def buy_stock(body: StockPurchase, player: LockedPlayer, db: Db, now: Now) -> St
 
 @router.post("/upgrades")
 def buy_upgrade(body: UpgradePurchase, player: LockedPlayer, db: Db, now: Now) -> StateOut:
+    _require_shop(player)
     _require_closed_cafe(db, player, now)
     if body.upgrade in _upgrades(db, player):
         raise ApiError(409, "ALREADY_OWNED", "Bu geliştirme zaten alınmış.")
@@ -216,30 +300,31 @@ def buy_upgrade(body: UpgradePurchase, player: LockedPlayer, db: Db, now: Now) -
 def start_day(player: LockedPlayer, db: Db, now: Now) -> StateOut:
     previous = _require_closed_cafe(db, player, now)
     day_number = previous.day_number + 1 if previous else 1
-    if day_number > catalog.LAST_DAY:
+    endless = player.mode == catalog.Mode.ENDLESS
+    if day_number > (1 if endless else catalog.LAST_DAY):
         raise ApiError(409, "GAME_FINISHED", "Oyun bitti, yeni bir oyun başlatın.")
 
-    planned = rules.generate_orders(day_number, _upgrades(db, player), SystemRandom())
-    day = GameDay(
-        player_id=player.id,
-        day_number=day_number,
-        started_at=now,
-        ends_at=now + timedelta(seconds=max(order.expires_after for order in planned)),
-    )
+    day = GameDay(player_id=player.id, day_number=day_number, started_at=now, ends_at=now)
     db.add(day)
     db.flush()
-    db.add_all(
-        Order(
-            game_day_id=day.id,
-            bucket_size=order.bucket_size,
-            ingredients=order.ingredients,
-            arrives_at=now + timedelta(seconds=order.arrives_after),
-            expires_at=now + timedelta(seconds=order.expires_after),
-        )
-        for order in planned
-    )
+    if endless:
+        _plan_next_customers(db, day, now)
+    else:
+        planned = rules.generate_orders(day_number, _upgrades(db, player), SystemRandom())
+        _add_orders(db, day, planned, now)
     db.commit()
     return _state(db, player, now)
+
+
+def _use_stock(db: Session, player: Player, ingredients: list[catalog.Ingredient]) -> None:
+    stock = {
+        row.ingredient: row for row in db.scalars(select(Stock).filter_by(player_id=player.id))
+    }
+    used = Counter(ingredients)
+    if not rules.has_stock({item: row.quantity for item, row in stock.items()}, used):
+        raise ApiError(409, "OUT_OF_STOCK", "Malzeme yetersiz.")
+    for item, count in used.items():
+        stock[item].quantity -= count
 
 
 @router.post("/orders/{order_id}/serve")
@@ -252,6 +337,9 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
     if row is None:
         raise ApiError(404, "ORDER_NOT_FOUND", "Sipariş bulunamadı.")
     order, day = row
+    endless = player.mode == catalog.Mode.ENDLESS
+    if endless and _is_over(db, day, now):
+        raise ApiError(409, "GAME_FINISHED", "Canların bitti, oyun sona erdi.")
     if order.status != "open":
         raise ApiError(409, "ORDER_CLOSED", "Bu sipariş daha önce kapandı.")
     timing = rules.timing_error(
@@ -268,14 +356,8 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
     rules.check_capacity(body.bucket_size, body.ingredients)
     rules.check_waffle(body.baked_ms, _upgrades(db, player))
 
-    stock = {
-        row.ingredient: row for row in db.scalars(select(Stock).filter_by(player_id=player.id))
-    }
-    used = Counter(body.ingredients)
-    if not rules.has_stock({item: row.quantity for item, row in stock.items()}, used):
-        raise ApiError(409, "OUT_OF_STOCK", "Malzeme yetersiz.")
-    for item, count in used.items():
-        stock[item].quantity -= count
+    if not endless:
+        _use_stock(db, player, body.ingredients)
 
     patience_left = (order.expires_at - now) / (order.expires_at - order.arrives_at)
     result = rules.evaluate(
@@ -284,12 +366,16 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
         body.bucket_size,
         body.ingredients,
         patience_left,
+        catalog.Customer(order.customer_type),
     )
     order.status = "served" if result.accepted else "rejected"
     order.payment, order.tip, order.served_at = result.payment, result.tip, now
     player.money += result.payment + result.tip
     player.total_earned += result.payment + result.tip
-    _invite_next(db, day, now)
+    if not endless:
+        _invite_next(db, day, now)
+    elif not _is_over(db, day, now):
+        _plan_next_customers(db, day, now)
     db.commit()
     return ServeOut(
         accepted=result.accepted,
@@ -301,11 +387,14 @@ def serve_order(order_id: UUID, body: Serving, player: LockedPlayer, db: Db, now
 
 
 @router.get("/leaderboard")
-def get_leaderboard(db: Db, now: Now) -> list[LeaderboardRow]:
+def get_leaderboard(
+    db: Db, now: Now, mode: catalog.Mode = catalog.Mode.CLASSIC
+) -> list[LeaderboardRow]:
+    last_day = 1 if mode == catalog.Mode.ENDLESS else catalog.LAST_DAY
     players = db.scalars(
         select(Player)
         .join(GameDay, GameDay.player_id == Player.id)
-        .where(GameDay.day_number == catalog.LAST_DAY, ~_has_waiting_order(now))
+        .where(Player.mode == mode, GameDay.day_number == last_day, _day_is_over(now))
         .order_by(Player.total_earned.desc(), Player.created_at)
         .limit(20)
     )
