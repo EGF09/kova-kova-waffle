@@ -23,7 +23,24 @@ const screen = document.querySelector("#screen");
 const notice = document.querySelector("#notice");
 const till = document.querySelector("#till");
 const toSaves = h("button", { type: "button", class: "to-saves", disabled: true, onclick: leaveToSaves }, "Kayıtlar ve yeni oyun");
-const settings = settingsMenu(toSaves);
+
+/** Görünüm seçimi. Seçilmediyse cihazın ayarı geçerlidir. */
+function themePicker() {
+  const buttons = Object.entries({ light: "Açık", dark: "Koyu", system: "Cihaz" }).map(([value, name]) =>
+    h("button", { type: "button", "data-theme-choice": value, onclick: () => {
+      window.waffleTheme.choose(value);
+      update();
+    } }, name));
+  function update() {
+    for (const button of buttons) {
+      button.setAttribute("aria-pressed", String(button.dataset.themeChoice === window.waffleTheme.choice()));
+    }
+  }
+  update();
+  return h("div", { class: "themes", role: "group", "aria-label": "Görünüm" }, h("span", {}, "Görünüm"), buttons);
+}
+
+const settings = settingsMenu([themePicker(), toSaves]);
 document.querySelector(".awning").append(settings);
 let catalog;
 let closeScreen = () => {};
@@ -48,7 +65,7 @@ function show(name, ...content) {
   closeScreen = () => {};
   showError(null);
   screen.className = name;
-  screen.replaceChildren(...content);
+  screen.replaceChildren(...content.filter(Boolean)); // Boş bölümler null gelir, ekrana yazılmasın.
   window.scrollTo(0, 0);
   screen.focus({ preventScroll: true });
 }

@@ -54,6 +54,8 @@ Takma adını yazıp “Sonsuz mod” düğmesine bas. Gün ve alışveriş yokt
 
 Waffle hazır olunca çan çalar, müşterinin sabrı azalınca tik tak sesi gelir. “Ayarlar” menüsünde efektleri ve kafe müziğini açıp kapatabilir, müziğin sesini ayarlayabilirsin. Kafe müziği yerine cihazından bir parça da seçebilirsin. Dosya sunucuya gönderilmez, sayfayı yenilediğinde kafe müziği döner.
 
+“Ayarlar” içindeki “Görünüm” ile açık veya koyu temayı seçersin. “Cihaz” seçiliyken oyun, cihazının ayarına uyar.
+
 Aynı anda üç oyun saklayabilirsin. Oyun kendiliğinden kaydedilir. “Ayarlar” içindeki “Kayıtlar ve yeni oyun” ile başka oyuna geçer, yeni oyun açar veya kayıt silersin. Gün açıkken çıkarsan süre işlemeye devam eder. Kayıtlar yalnızca o tarayıcıda görünür.
 
 ## Canlı Erişim
