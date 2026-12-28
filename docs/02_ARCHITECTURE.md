@@ -19,7 +19,7 @@ graph LR
 
 | Bölüm | Klasör | Görevi |
 | :--- | :--- | :--- |
-| Oyun ekranı | `src/web/` | `app.js`: giriş, alışveriş, geliştirme, gün sonu ve sıralama. `title.js`: açılış ekranı. `cafe.js`: açık günün ekranı. `common.js`: API istekleri, sunucu saati, malzeme adları ve çizimleri. Sepet toplamı gibi bilgileri gösterir, para ve skorda sunucunun sonucu geçerlidir. |
+| Oyun ekranı | `src/web/` | `app.js`: giriş, alışveriş, geliştirme, gün sonu ve sıralama. `title.js`: açılış ekranı. `synth.js`: kodla üretilen efektler ve kafe müziği. `sounds.js`: ses ayarları. `cafe.js`: açık günün ekranı. `common.js`: API istekleri, sunucu saati, malzeme adları ve çizimleri. Sepet toplamı gibi bilgileri gösterir, para ve skorda sunucunun sonucu geçerlidir. |
 | API | `src/main.py`, `src/api/` | İstekleri doğrular, zamanı tutar, sonucu kaydeder. |
 | Oyun kuralları | `src/game/` | Kapasite, pişme, sipariş uyumu, sabır, stok ve kazanç. Veritabanını ve saati bilmez, değerleri parametre olarak alır. |
 | Veritabanı erişimi | `src/db/` | Tablolar ve sorgular. |
@@ -30,7 +30,7 @@ Uygulama ve veritabanı Render'da, Frankfurt bölgesinde çalışır. Ayarlar `r
 
 ### Bir siparişin akışı
 
-`drag.js` fare, dokunma ve kalem hareketlerini Pointer Events ile işler. Sürükleyerek bırakma ve düğmeler aynı malzeme ekleme ve servis kontrollerini çağırır. Sürüklemede hedef, kovanın bırakıldığı müşteri veya sipariş kartıdır. Düğme seçili müşteriyi kullanır. `sounds.js` efektleri Web Audio ile üretir. Seçilen müzik dosyası sekme içinde bir nesne URL’si ile çalınır.
+`drag.js` fare, dokunma ve kalem hareketlerini Pointer Events ile işler. Sürükleyerek bırakma ve düğmeler aynı malzeme ekleme ve servis kontrollerini çağırır. Sürüklemede hedef, kovanın bırakıldığı müşteri veya sipariş kartıdır. Düğme seçili müşteriyi kullanır. `synth.js` efektleri ve kafe müziğini Web Audio ile üretir. Oyuncunun seçtiği müzik dosyası sekme içinde bir nesne URL’si ile çalınır.
 
 Pişirme göstergesi ve sipariş kartı aynı `ovenDisplay` sonucunu kullanır. Böylece hızlı makine de dahil olmak üzere iki gösterge aynı anda durum değiştirir.
 

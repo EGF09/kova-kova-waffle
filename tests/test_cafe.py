@@ -229,7 +229,48 @@ def test_sound_controls(cafe):
     assert fx.inner_text() == "Efektler kapalı"
     fx.click()
     assert fx.inner_text() == "Efektler açık"
-    assert cafe.locator(".audio-menu button").last.is_disabled()
+    music = cafe.locator(".audio-menu button").last
+    assert music.inner_text() == "Müzik açık"
+    music.click()
+    cafe.locator(".audio-menu input[type=range]").fill("15")
+    cafe.reload()
+    cafe.locator(".audio-menu summary").click()
+    assert music.inner_text() == "Müzik kapalı"
+    assert cafe.locator(".audio-menu input[type=range]").input_value() == "15"
+
+
+def test_sounds_help_the_player(cafe, clock):
+    """Çan waffle hazır olunca, tik tak sabır azalınca birer kez çalar. Gün melodiyle biter."""
+    cafe.evaluate("localStorage.setItem('waffle-music', 'off')")
+    cafe.reload()
+    cafe.evaluate("""() => {
+        window.tones = [];
+        const original = AudioParam.prototype.setValueAtTime;
+        AudioParam.prototype.setValueAtTime = function (value, time) {
+            window.tones.push(Math.round(value));
+            return original.call(this, value, time);
+        };
+    }""")
+
+    def heard(frequency):
+        return cafe.evaluate("f => window.tones.filter(tone => tone === f).length", frequency)
+
+    cafe.get_by_text("Devam et").click()
+    start(cafe, clock)
+    cafe.locator(".bake").click()
+    advance(cafe, clock, 2)
+    assert heard(2090) == 0
+    advance(cafe, clock, 3)
+    advance(cafe, clock, 1)
+    assert heard(2090) == 2  # çift çan
+    assert heard(784) == 0
+    advance(cafe, clock, 29)
+    advance(cafe, clock, 1)
+    assert heard(784) == 2  # tik tak
+    cafe.evaluate("window.tones.length = 0")
+    advance(cafe, clock, 300)
+    cafe.locator(".receipt").wait_for()
+    assert heard(988) == 1  # gün sonu melodisinin ikinci notası
 
 
 def test_touch_controls(cafe, clock):

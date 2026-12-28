@@ -145,7 +145,7 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       onChange(result.money);
       if (result.accepted) {
         sound("win");
-        sound("cash");
+        sound("cash", 0.5);
         const gain = h("span", { class:"profit" }, "+" + result.payment + " ₺ · " + result.tip + " ₺ bahşiş");
         document.body.append(gain);
         setTimeout(() => gain.remove(), 1800);
@@ -303,6 +303,10 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
   function updateTickets(time) {
     stations.forEach((item, i) => {
       const display = ovenDisplay(item, time);
+      if (item.baking !== null && display.stage === "done" && item.rung !== item.baking) {
+        item.rung = item.baking; // Her waffle için çan bir kez çalar.
+        sound("ready");
+      }
       const status = item.baked === null && display.stage === "done" ? "Makineden al!" : display.text;
       tabs[i].textContent = (i + 1) + ". makine · " + status;
       tabs[i].setAttribute("aria-pressed", String(station === item));
@@ -314,6 +318,10 @@ export function openCafe(root, { state, catalog, onChange, onDayOver, onError })
       if (!active) continue;
       t.time.textContent = seconds(t.end - time) + " sn";
       t.patience.value = (t.end - time) / (t.end - t.start);
+      if (t.patience.value < 0.25 && !t.hurried) {
+        t.hurried = true;
+        sound("hurry");
+      }
     }
   }
 

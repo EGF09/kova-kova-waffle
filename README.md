@@ -13,7 +13,7 @@ Beş oyun gününün akışı, kullanıcı hikâyeleri ve ilk sürümün kapsam�
 4. Müşteri ayrılırsa kova ve waffle tezgâhta kalır. Pişirme sürer, waffle yanabilir. Kovayı istediğin müşteriye veya kartına sürükle. “Servis et” seçili müşteriye gönderir. Sipariş uyumu yeni müşteriye göre hesaplanır. Eksik veya yanlış her malzeme ücreti ve bahşişi düşürür. Hızlı servis yaparsan sıradaki müşteri de erken gelir.
 5. “Çöpe at” düğmesine basarak veya kovayı üzerine bırakarak etkin tezgâhı sıfırla. Servis edilmemiş malzemeler yeniden kullanılabilir. Gün bitince hazırlıklar temizlenir. Beşinci günün ardından sıralama açılır.
 
-“Ses” menüsünde efektleri açıp kapatabilir ve cihazından müzik seçebilirsin. Dosya sunucuya gönderilmez. Sayfayı yenilediğinde müziği yeniden seçmen gerekir.
+Waffle hazır olunca çan çalar, müşterinin sabrı azalınca tik tak sesi gelir. “Ses” menüsünde efektleri ve kafe müziğini açıp kapatabilir, müziğin sesini ayarlayabilirsin. Kafe müziği yerine cihazından bir parça da seçebilirsin. Dosya sunucuya gönderilmez, sayfayı yenilediğinde kafe müziği döner.
 
 ## Canlı Erişim
 - **Canlı Uygulama:** https://kova-kova-waffle.onrender.com

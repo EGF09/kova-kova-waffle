@@ -328,6 +328,7 @@ async function finishDay() {
       await wait(500);
       state = await api("/state");
     }
+    sound("end");
     await showDayEnd(state);
   } catch (error) {
     showError(error);
