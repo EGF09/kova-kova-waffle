@@ -80,6 +80,19 @@ docker compose up --build
 
 Durdurmak için `Ctrl+C`, kayıtları da silmek için `docker compose down -v` kullanın.
 
+## Süreç Görüntüleri
+Görüntüler 29 Aralık 2026'da alındı. Güncel durum [Actions](https://github.com/EGF09/kova-kova-waffle/actions) ve [Issues](https://github.com/EGF09/kova-kova-waffle/issues?q=is%3Aissue) sayfalarındadır.
+
+**GitHub Actions:** `main` dalına giren her değişiklikte lint, testler ve Docker kurulumu çalışır.
+
+![main dalındaki son CI koşuları, hepsi başarılı](docs/images/actions.png)
+
+![Bir CI koşusunda başarılı lint-and-test ve docker işleri](docs/images/actions-kosu.png)
+
+**GitHub Issues:** Planlanan işlerin bir bölümü issue olarak açıldı ve sorumlularına atandı.
+
+![Projenin açık ve kapalı issue listesi](docs/images/issues.png)
+
 ## Geliştirme
 Python 3.13 veya üstü gerekir. Entegrasyon testleri gerçek bir PostgreSQL kullanır.
 
