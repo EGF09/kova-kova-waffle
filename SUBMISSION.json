@@ -20,7 +20,9 @@
     "GitHub Actions"
   ],
   "ai_tools_used": [
-    "Claude Code"
+    "Claude Code",
+    "Codex",
+    "T3 Code"
   ],
   "team_members": [
     {
