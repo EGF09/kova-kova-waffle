@@ -53,6 +53,8 @@ Son çalıştırma: 29 Aralık 2026
 
 Başarısız test yok. CI'da Playwright kurulu olmadığı için tarayıcı testleri orada atlanır ve yalnızca yerelde çalışır. Güncel koşular [Actions sayfasındadır](https://github.com/EGF09/kova-kova-waffle/actions).
 
+![29 Aralık 2026 tarihli başarılı CI koşusu](images/actions-kosu.png)
+
 **Kod kalitesi:** Ruff uyarı vermiyor. SonarCloud `main` dalında hata, güvenlik açığı ve kod tekrarı bulmadı, 9 küçük düzen uyarısı verdi. Dokuzu da bu raporla aynı PR'da giderildi.
 
 **Kurulum denemesi (28 Aralık):** Depo boş bir klasöre indirildi ve README adımları Windows'ta sırayla uygulandı. `docker compose up --build` ile uygulama açıldı, `/health` `200` döndü. Python 3.14 ile geliştirme ortamı kuruldu, `uvicorn` çalıştı ve bütün testler geçti.
